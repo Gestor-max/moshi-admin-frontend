@@ -112,6 +112,12 @@ export const GmapsReviews: React.FC = () => {
   const [loadingAssignProfiles, setLoadingAssignProfiles] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
+  // Modal Asignar 1 Review por cada Tipo de Lugar según Location del Perfil (status=0)
+  const [showAssignByTypeModal, setShowAssignByTypeModal] = useState(false);
+  const [assignByTypeProfileId, setAssignByTypeProfileId] = useState<string>('');
+  const [assigningByType, setAssigningByType] = useState(false);
+  const [assignByTypeResult, setAssignByTypeResult] = useState<any>(null);
+
   const fetchLocations = async () => {
     try {
       const res = await api.get('/locations');
@@ -249,6 +255,27 @@ export const GmapsReviews: React.FC = () => {
       alert(err.response?.data?.message || 'Error al asignar la reseña al perfil.');
     } finally {
       setAssigning(false);
+    }
+  };
+
+  const handleConfirmAssignByType = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const pid = Number(assignByTypeProfileId);
+    if (!pid || isNaN(pid)) {
+      alert('Ingresa un ID de perfil válido.');
+      return;
+    }
+    setAssigningByType(true);
+    setAssignByTypeResult(null);
+    try {
+      const res = await api.post('/gmaps-reviews/assign-by-type', { profile_id: pid });
+      setAssignByTypeResult(res.data);
+      fetchReviews();
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Error al asignar reseñas por tipo al perfil.');
+    } finally {
+      setAssigningByType(false);
     }
   };
 
@@ -439,6 +466,18 @@ export const GmapsReviews: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            style={{ color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.4)' }}
+            onClick={() => {
+              setAssignByTypeProfileId('');
+              setAssignByTypeResult(null);
+              setShowAssignByTypeModal(true);
+            }}
+          >
+            <UserPlus size={16} /> Asignar por Tipo a Perfil
+          </button>
           <button
             type="button"
             className="btn btn-secondary"
@@ -1186,6 +1225,87 @@ export const GmapsReviews: React.FC = () => {
                   disabled={assigning || !assignProfileId}
                 >
                   <UserPlus size={16} /> {assigning ? 'Moviendo...' : 'Asignar y Mover al Perfil'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ASIGNAR 1 RESEÑA POR CADA TIPO DE LUGAR A UN PERFIL (status=0) */}
+      {showAssignByTypeModal && (
+        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div className="modal-content card" style={{ maxWidth: '540px', width: '100%', padding: '1.75rem', position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setShowAssignByTypeModal(false)}
+              disabled={assigningByType}
+              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+            >
+              <X size={20} />
+            </button>
+
+            <h2 style={{ marginTop: 0, marginBottom: '0.5rem', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <UserPlus size={20} color="#10b981" />
+              Asignar 1 Reseña por Tipo a Perfil
+            </h2>
+            <p style={{ margin: '0 0 1.25rem', color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: '1.4' }}>
+              Ingresa el <strong>ID del Perfil</strong>. El sistema detectará su <strong>Ubicación (Location)</strong> y moverá <strong>1 reseña disponible por cada tipo de lugar</strong> hacia sus actividades pendientes (<code>status = 0</code>) sin repetir negocios.
+            </p>
+
+            <form onSubmit={handleConfirmAssignByType}>
+              <div className="form-group" style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                  ID del Perfil *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  className="input-field"
+                  placeholder="Ej. 794"
+                  value={assignByTypeProfileId}
+                  onChange={(e) => setAssignByTypeProfileId(e.target.value)}
+                  required
+                />
+              </div>
+
+              {assignByTypeResult && (
+                <div
+                  style={{
+                    marginBottom: '1rem',
+                    padding: '0.85rem 1rem',
+                    borderRadius: '0.5rem',
+                    background: assignByTypeResult.success ? 'rgba(16, 185, 129, 0.12)' : 'rgba(234, 179, 8, 0.12)',
+                    border: `1px solid ${assignByTypeResult.success ? 'rgba(16, 185, 129, 0.35)' : 'rgba(234, 179, 8, 0.35)'}`,
+                    fontSize: '0.85rem',
+                  }}
+                >
+                  <div style={{ fontWeight: 'bold', marginBottom: assignByTypeResult.assigned?.length ? '0.5rem' : 0 }}>
+                    {assignByTypeResult.message}
+                  </div>
+                  {Array.isArray(assignByTypeResult.assigned) && assignByTypeResult.assigned.length > 0 && (
+                    <ul style={{ margin: 0, paddingLeft: '1.25rem', lineHeight: '1.6' }}>
+                      {assignByTypeResult.assigned.map((item: any) => (
+                        <li key={item.activity_id}>
+                          <strong>{item.place_type}</strong>: {item.name_place || 'Sin nombre'} (Actividad #{item.activity_id})
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowAssignByTypeModal(false)} disabled={assigningByType}>
+                  Cerrar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ background: '#10b981', borderColor: '#10b981' }}
+                  disabled={assigningByType || !assignByTypeProfileId}
+                >
+                  <UserPlus size={16} /> {assigningByType ? 'Asignando...' : 'Asignar Reseñas (status=0)'}
                 </button>
               </div>
             </form>
