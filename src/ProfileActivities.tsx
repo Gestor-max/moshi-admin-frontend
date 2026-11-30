@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from './api';
+import { GMAPS_PLACE_TYPES } from './GmapsReviews';
 import { ArrowLeft, Download, Plus, Save, Trash2, Edit2, ListChecks, Search, Eye, ThumbsUp, MessageSquare, Globe, MapPin, Star, Navigation, RefreshCw, Camera, ExternalLink } from 'lucide-react';
 
 interface ProfileItem {
@@ -541,6 +542,7 @@ const ProfileActivities: React.FC = () => {
                   <tr style={{ background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
                     <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>ID</th>
                     <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Place ID / Lugar</th>
+                    <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Tipo de Lugar</th>
                     <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Calificación</th>
                     <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Texto de la Reseña</th>
                     <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Link de la Reseña</th>
@@ -563,6 +565,15 @@ const ProfileActivities: React.FC = () => {
                           </a>
                         ) : (
                           '-'
+                        )}
+                      </td>
+                      <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                        {rev.place_type ? (
+                          <span className="badge" style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#a78bfa', fontWeight: 600 }}>
+                            {rev.place_type}
+                          </span>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>-</span>
                         )}
                       </td>
                       <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
@@ -998,6 +1009,21 @@ const ProfileActivities: React.FC = () => {
                         <option value={3}>⭐⭐⭐ 3 Estrellas</option>
                         <option value={2}>⭐⭐ 2 Estrellas</option>
                         <option value={1}>⭐ 1 Estrella</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label>Tipo de Lugar</label>
+                      <select
+                        className="input-field"
+                        value={formValues.place_type || ''}
+                        onChange={(e) => setFormValues({ ...formValues, place_type: e.target.value, kind: formValues.kind || 4 })}
+                      >
+                        <option value="">-- Seleccionar tipo --</option>
+                        {GMAPS_PLACE_TYPES.map((tipo) => (
+                          <option key={tipo} value={tipo}>
+                            {tipo}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     <div className="form-group" style={{ gridColumn: 'span 2' }}>
@@ -1456,6 +1482,7 @@ const ProfileActivities: React.FC = () => {
                           </div>
                         )}
                         {act.navigate_location && <div><strong>Navegar Ubicación:</strong> {act.navigate_location}</div>}
+                        {act.place_type && <div><strong>Tipo de lugar:</strong> {act.place_type}</div>}
                         {act.review_text && <div><strong>Reseña:</strong> {act.review_text}</div>}
                         {act.rating !== undefined && act.rating !== null && platform === 'gmaps' && <div><strong>Rating:</strong> {'⭐'.repeat(act.rating)} ({act.rating}/5)</div>}
                         {act.review_link && (

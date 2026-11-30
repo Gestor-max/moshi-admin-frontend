@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from './api';
-import { useAuth } from './AuthContext';
 import { useLanguage } from './LanguageContext';
 import { MapPin, Plus, Search, Trash2, Edit2, X, Save, Building2, ListChecks, Globe } from 'lucide-react';
 
@@ -40,7 +39,6 @@ interface LocationItem {
 }
 
 const Locations: React.FC = () => {
-  const { user, isAdmin } = useAuth();
   const { t } = useLanguage();
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [search, setSearch] = useState('');
@@ -166,7 +164,7 @@ const Locations: React.FC = () => {
       ) : (
         <div className="list-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
           {locations.map((loc) => {
-            const isOwner = !loc.user_id || loc.user_id === user?.id || isAdmin;
+            const isOwner = true;
             const totalActivities =
               (loc._count?.youtube_activities || 0) +
               (loc._count?.google_activities || 0) +

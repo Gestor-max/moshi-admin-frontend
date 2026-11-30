@@ -184,17 +184,18 @@ const Profiles: React.FC = () => {
   const [siteCookie, setSiteCookie] = useState('');
   const [modalError, setModalError] = useState('');
 
-  // Modal para Transferir a Admin
-  const [confirmTransferProfile, setConfirmTransferProfile] = useState<ProfileItem | null>(null);
+  // Modal para Transferir a Admin / Admin 2
+  const [confirmTransfer, setConfirmTransfer] = useState<{ profile: ProfileItem; target: 'admin' | 'admin2' } | null>(null);
   const [transferringId, setTransferringId] = useState<number | null>(null);
   const [transferSuccess, setTransferSuccess] = useState<string | null>(null);
 
-  const handleTransferToAdmin = async (profile: ProfileItem) => {
+  const handleTransferToAdmin = async (profile: ProfileItem, target: 'admin' | 'admin2') => {
     try {
       setTransferringId(profile.id);
-      await api.patch(`/profiles/${profile.id}/transfer-to-admin`);
-      setConfirmTransferProfile(null);
-      setTransferSuccess(t('send_to_admin_success'));
+      const endpoint = target === 'admin2' ? 'transfer-to-admin2' : 'transfer-to-admin';
+      await api.patch(`/profiles/${profile.id}/${endpoint}`);
+      setConfirmTransfer(null);
+      setTransferSuccess(target === 'admin2' ? t('send_to_admin2_success') : t('send_to_admin_success'));
       setTimeout(() => setTransferSuccess(null), 4000);
       fetchProfiles(search);
     } catch (err: any) {
@@ -561,23 +562,42 @@ const Profiles: React.FC = () => {
                           <ListChecks size={14} /> Actividades
                         </Link>
                         {user?.rol === 2 && (
-                          <button
-                            className="btn btn-secondary"
-                            style={{
-                              padding: '0.35rem 0.6rem',
-                              fontSize: '0.8rem',
-                              color: '#059669',
-                              borderColor: 'rgba(5, 150, 105, 0.4)',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                            }}
-                            title={t('send_to_admin')}
-                            onClick={() => setConfirmTransferProfile(p)}
-                            disabled={transferringId === p.id}
-                          >
-                            <Send size={14} /> {t('send_to_admin')}
-                          </button>
+                          <>
+                            <button
+                              className="btn btn-secondary"
+                              style={{
+                                padding: '0.35rem 0.6rem',
+                                fontSize: '0.8rem',
+                                color: '#059669',
+                                borderColor: 'rgba(5, 150, 105, 0.4)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                              }}
+                              title={t('send_to_admin')}
+                              onClick={() => setConfirmTransfer({ profile: p, target: 'admin' })}
+                              disabled={transferringId === p.id}
+                            >
+                              <Send size={14} /> {t('send_to_admin')}
+                            </button>
+                            <button
+                              className="btn btn-secondary"
+                              style={{
+                                padding: '0.35rem 0.6rem',
+                                fontSize: '0.8rem',
+                                color: '#0ea5e9',
+                                borderColor: 'rgba(14, 165, 233, 0.4)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.3rem',
+                              }}
+                              title={t('send_to_admin2')}
+                              onClick={() => setConfirmTransfer({ profile: p, target: 'admin2' })}
+                              disabled={transferringId === p.id}
+                            >
+                              <Send size={14} /> {t('send_to_admin2')}
+                            </button>
+                          </>
                         )}
                         <button
                           className="btn btn-secondary"
@@ -706,15 +726,15 @@ const Profiles: React.FC = () => {
         </div>
       )}
 
-      {/* Modal para Confirmar Enviar a Admin */}
-      {confirmTransferProfile && (
+      {/* Modal para Confirmar Enviar a Admin / Admin 2 */}
+      {confirmTransfer && (
         <div className="modal-backdrop">
           <div className="modal-content" style={{ maxWidth: '480px' }}>
             <div className="modal-header">
-              <h2>{t('send_to_admin_title')}</h2>
+              <h2>{confirmTransfer.target === 'admin2' ? t('send_to_admin2_title') : t('send_to_admin_title')}</h2>
               <button
                 className="modal-close"
-                onClick={() => setConfirmTransferProfile(null)}
+                onClick={() => setConfirmTransfer(null)}
                 disabled={transferringId !== null}
               >
                 <X size={20} />
@@ -722,7 +742,7 @@ const Profiles: React.FC = () => {
             </div>
             <div className="modal-body" style={{ padding: '1.25rem 0' }}>
               <p style={{ marginBottom: '1rem', fontSize: '0.95rem', lineHeight: '1.5' }}>
-                {t('send_to_admin_confirm')} (<strong>{confirmTransferProfile.name} {confirmTransferProfile.lastname}</strong>)
+                {confirmTransfer.target === 'admin2' ? t('send_to_admin2_confirm') : t('send_to_admin_confirm')} (<strong>{confirmTransfer.profile.name} {confirmTransfer.profile.lastname}</strong>)
               </p>
               <div
                 style={{
@@ -745,7 +765,7 @@ const Profiles: React.FC = () => {
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setConfirmTransferProfile(null)}
+                onClick={() => setConfirmTransfer(null)}
                 disabled={transferringId !== null}
               >
                 {t('cancel')}
@@ -753,8 +773,11 @@ const Profiles: React.FC = () => {
               <button
                 type="button"
                 className="btn btn-primary"
-                style={{ background: '#059669', borderColor: '#059669' }}
-                onClick={() => handleTransferToAdmin(confirmTransferProfile)}
+                style={{
+                  background: confirmTransfer.target === 'admin2' ? '#0ea5e9' : '#059669',
+                  borderColor: confirmTransfer.target === 'admin2' ? '#0ea5e9' : '#059669',
+                }}
+                onClick={() => handleTransferToAdmin(confirmTransfer.profile, confirmTransfer.target)}
                 disabled={transferringId !== null}
               >
                 <Send size={16} /> {transferringId ? '...' : t('confirm_send')}

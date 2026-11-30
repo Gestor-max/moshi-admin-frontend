@@ -15,8 +15,21 @@ import {
   Layers,
   X,
   Save,
-  FileText
+  FileText,
+  UserPlus
 } from 'lucide-react';
+
+export const GMAPS_PLACE_TYPES = [
+  'Escuelas',
+  'Iglesias',
+  'Parques',
+  'Gasolineras',
+  'Walmart',
+  'Sams club',
+  'Museo',
+  'Sitio publico',
+  'Otro',
+] as const;
 
 interface LocationOption {
   id: number;
@@ -25,10 +38,18 @@ interface LocationOption {
   is_shared?: number;
 }
 
+interface ProfileOption {
+  id: number;
+  name: string;
+  lastname: string;
+  gmail?: string;
+}
+
 interface GmapsReviewItem {
   id: number;
   place_id: string;
   name_place?: string;
+  place_type?: string;
   rating: number;
   review: string;
   status: number; // 0: Nueva/Disponible, 1: Aplicada
@@ -59,6 +80,7 @@ export const GmapsReviews: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all'); // 'all' | '0' | '1'
   const [locationFilter, setLocationFilter] = useState<string>('all'); // 'all' | 'none' | '<id>'
+  const [placeTypeFilter, setPlaceTypeFilter] = useState<string>('all');
 
   // Modal Crear / Editar
   const [showModal, setShowModal] = useState(false);
@@ -66,6 +88,7 @@ export const GmapsReviews: React.FC = () => {
   const [formData, setFormData] = useState({
     place_id: '',
     name_place: '',
+    place_type: '',
     rating: 5,
     review: '',
     status: 0,
@@ -77,8 +100,17 @@ export const GmapsReviews: React.FC = () => {
   const [showCsvModal, setShowCsvModal] = useState(false);
   const [csvText, setCsvText] = useState('');
   const [csvLocationId, setCsvLocationId] = useState<string>('');
+  const [csvPlaceType, setCsvPlaceType] = useState<string>('');
   const [csvPreview, setCsvPreview] = useState<Array<{ place_id: string; rating: number; review: string }>>([]);
   const [importing, setImporting] = useState(false);
+
+  // Modal Asignar a Perfil (Mover a Reseñas Publicadas del Perfil)
+  const [assignReview, setAssignReview] = useState<GmapsReviewItem | null>(null);
+  const [assignLocationId, setAssignLocationId] = useState<string>('');
+  const [assignProfiles, setAssignProfiles] = useState<ProfileOption[]>([]);
+  const [assignProfileId, setAssignProfileId] = useState<string>('');
+  const [loadingAssignProfiles, setLoadingAssignProfiles] = useState(false);
+  const [assigning, setAssigning] = useState(false);
 
   const fetchLocations = async () => {
     try {
@@ -95,6 +127,7 @@ export const GmapsReviews: React.FC = () => {
       const params = new URLSearchParams();
       if (statusFilter !== 'all') params.append('status', statusFilter);
       if (locationFilter !== 'all') params.append('location_id', locationFilter);
+      if (placeTypeFilter !== 'all') params.append('place_type', placeTypeFilter);
       if (search.trim()) params.append('search', search.trim());
 
       const res = await api.get(`/gmaps-reviews?${params.toString()}`);
@@ -112,7 +145,7 @@ export const GmapsReviews: React.FC = () => {
 
   useEffect(() => {
     fetchReviews();
-  }, [statusFilter, locationFilter]);
+  }, [statusFilter, locationFilter, placeTypeFilter]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +163,7 @@ export const GmapsReviews: React.FC = () => {
     setFormData({
       place_id: '',
       name_place: '',
+      place_type: placeTypeFilter !== 'all' ? placeTypeFilter : '',
       rating: 5,
       review: '',
       status: 0,
@@ -145,6 +179,7 @@ export const GmapsReviews: React.FC = () => {
     setFormData({
       place_id: item.place_id || '',
       name_place: item.name_place || '',
+      place_type: item.place_type || '',
       rating: item.rating || 5,
       review: item.review || '',
       status: item.status || 0,
@@ -152,6 +187,69 @@ export const GmapsReviews: React.FC = () => {
       location_id: item.location_id ? String(item.location_id) : '',
     });
     setShowModal(true);
+  };
+
+  // Abrir Modal Asignar a Perfil
+  const fetchProfilesByLocation = async (locId: string) => {
+    if (!locId) {
+      setAssignProfiles([]);
+      setAssignProfileId('');
+      return;
+    }
+    setLoadingAssignProfiles(true);
+    setAssignProfiles([]);
+    setAssignProfileId('');
+    try {
+      const res = await api.get(`/profiles?location_id=${locId}`);
+      const list = Array.isArray(res.data) ? res.data : [];
+      setAssignProfiles(list);
+      if (list.length > 0) {
+        setAssignProfileId(String(list[0].id));
+      }
+    } catch (err) {
+      console.error('Error al cargar perfiles de la ubicación:', err);
+    } finally {
+      setLoadingAssignProfiles(false);
+    }
+  };
+
+  const handleOpenAssign = (item: GmapsReviewItem) => {
+    const defaultLoc = item.location_id ? String(item.location_id) : '';
+    setAssignReview(item);
+    setAssignLocationId(defaultLoc);
+    if (defaultLoc) {
+      fetchProfilesByLocation(defaultLoc);
+    } else {
+      setAssignProfiles([]);
+      setAssignProfileId('');
+    }
+  };
+
+  const handleAssignLocationChange = (locId: string) => {
+    setAssignLocationId(locId);
+    fetchProfilesByLocation(locId);
+  };
+
+  const handleConfirmAssign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assignReview || !assignProfileId) {
+      alert('Selecciona una ubicación y un perfil.');
+      return;
+    }
+    setAssigning(true);
+    try {
+      const res = await api.post(`/gmaps-reviews/${assignReview.id}/assign-profile`, {
+        profile_id: Number(assignProfileId),
+      });
+      alert(`✅ ${res.data?.message || 'Reseña movida al perfil correctamente.'}`);
+      setAssignReview(null);
+      fetchReviews();
+    } catch (err: any) {
+      console.error(err);
+      alert(err.response?.data?.message || 'Error al asignar la reseña al perfil.');
+    } finally {
+      setAssigning(false);
+    }
   };
 
   // Guardar (Crear o Actualizar)
@@ -310,12 +408,14 @@ export const GmapsReviews: React.FC = () => {
       const res = await api.post('/gmaps-reviews/bulk', {
         reviews: csvPreview,
         location_id: csvLocationId !== '' ? Number(csvLocationId) : null,
+        place_type: csvPlaceType,
       });
       alert(`✅ ${res.data.message || 'Reseñas importadas correctamente.'}`);
       setShowCsvModal(false);
       setCsvText('');
       setCsvPreview([]);
       setCsvLocationId('');
+      setCsvPlaceType('');
       fetchReviews();
     } catch (err: any) {
       console.error(err);
@@ -438,6 +538,21 @@ export const GmapsReviews: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            <select
+              className="input-field"
+              value={placeTypeFilter}
+              onChange={(e) => setPlaceTypeFilter(e.target.value)}
+              style={{ margin: 0, padding: '0.45rem 0.75rem', fontSize: '0.85rem', minWidth: '175px', width: 'auto' }}
+              title="Filtrar por Tipo de Negocio"
+            >
+              <option value="all">🏷️ Todos los Tipos</option>
+              {GMAPS_PLACE_TYPES.map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {tipo}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* BUSCADOR */}
@@ -471,6 +586,7 @@ export const GmapsReviews: React.FC = () => {
               <tr style={{ background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>ID</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Place ID / Negocio</th>
+                <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Tipo</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Ubicación</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Calificación</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Texto de la Reseña</th>
@@ -542,6 +658,15 @@ export const GmapsReviews: React.FC = () => {
                         </a>
                       ) : (
                         '-'
+                      )}
+                    </td>
+                    <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                      {rev.place_type ? (
+                        <span className="badge" style={{ background: 'rgba(139, 92, 246, 0.15)', color: '#a78bfa', fontWeight: 600 }}>
+                          {rev.place_type}
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>-</span>
                       )}
                     </td>
                     <td style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
@@ -634,6 +759,15 @@ export const GmapsReviews: React.FC = () => {
                       {rev.created_at ? new Date(rev.created_at).toLocaleDateString() : '-'}
                     </td>
                     <td style={{ padding: '0.85rem 1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: '0.35rem 0.6rem', marginRight: '0.4rem', color: '#10b981', borderColor: 'rgba(16, 185, 129, 0.35)' }}
+                        onClick={() => handleOpenAssign(rev)}
+                        title="Asignar y mover a un perfil"
+                      >
+                        <UserPlus size={14} />
+                      </button>
                       <button
                         type="button"
                         className="btn btn-secondary"
@@ -744,17 +878,37 @@ export const GmapsReviews: React.FC = () => {
                 </div>
               </div>
 
-              <div className="form-group" style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
-                  Nombre del Lugar / Negocio (Opcional)
-                </label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="Ej. Dental Care Center"
-                  value={formData.name_place}
-                  onChange={(e) => setFormData({ ...formData, name_place: e.target.value })}
-                />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+                <div className="form-group">
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                    Nombre del Lugar / Negocio (Opcional)
+                  </label>
+                  <input
+                    type="text"
+                    className="input-field"
+                    placeholder="Ej. Dental Care Center"
+                    value={formData.name_place}
+                    onChange={(e) => setFormData({ ...formData, name_place: e.target.value })}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                    Tipo de Negocio / Lugar
+                  </label>
+                  <select
+                    className="input-field"
+                    value={formData.place_type}
+                    onChange={(e) => setFormData({ ...formData, place_type: e.target.value })}
+                  >
+                    <option value="">-- Seleccionar tipo --</option>
+                    {GMAPS_PLACE_TYPES.map((tipo) => (
+                      <option key={tipo} value={tipo}>
+                        {tipo}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="form-group" style={{ marginBottom: '1rem' }}>
@@ -817,23 +971,43 @@ export const GmapsReviews: React.FC = () => {
               Formato esperado por fila: <strong>Place ID, Rating, Review Text</strong>. Si omites el rating se asignará 5 por defecto.
             </p>
 
-            {/* SELECCIÓN DE UBICACIÓN / LOCATION PARA EL LOTE CSV */}
-            <div className="form-group" style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
-                📍 Ubicación / Location a asignar a todas las reseñas del CSV
-              </label>
-              <select
-                className="input-field"
-                value={csvLocationId}
-                onChange={(e) => setCsvLocationId(e.target.value)}
-              >
-                <option value="">-- Sin Ubicación (Pool Global) --</option>
-                {locations.map((loc) => (
-                  <option key={loc.id} value={loc.id}>
-                    {loc.location} ({loc.state}) {loc.is_shared === 1 ? '🌐' : ''}
-                  </option>
-                ))}
-              </select>
+            {/* SELECCIÓN DE UBICACIÓN / LOCATION Y TIPO PARA EL LOTE CSV */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+              <div className="form-group">
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                  📍 Ubicación / Location (CSV)
+                </label>
+                <select
+                  className="input-field"
+                  value={csvLocationId}
+                  onChange={(e) => setCsvLocationId(e.target.value)}
+                >
+                  <option value="">-- Sin Ubicación (Pool Global) --</option>
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.location} ({loc.state}) {loc.is_shared === 1 ? '🌐' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                  🏷️ Tipo de Negocio / Lugar (CSV)
+                </label>
+                <select
+                  className="input-field"
+                  value={csvPlaceType}
+                  onChange={(e) => setCsvPlaceType(e.target.value)}
+                >
+                  <option value="">-- Sin Tipo --</option>
+                  {GMAPS_PLACE_TYPES.map((tipo) => (
+                    <option key={tipo} value={tipo}>
+                      {tipo}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* SELECCIÓN DE ARCHIVO */}
@@ -924,6 +1098,97 @@ export const GmapsReviews: React.FC = () => {
                 {importing ? 'Importando...' : `Importar ${csvPreview.length} Reseñas`}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ASIGNAR Y MOVER A PERFIL */}
+      {assignReview && (
+        <div className="modal-overlay" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div className="modal-content card" style={{ maxWidth: '520px', width: '100%', padding: '1.75rem', position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setAssignReview(null)}
+              disabled={assigning}
+              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+            >
+              <X size={20} />
+            </button>
+
+            <h2 style={{ marginTop: 0, marginBottom: '0.5rem', fontSize: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <UserPlus size={20} color="#10b981" />
+              Asignar Reseña #{assignReview.id} a Perfil
+            </h2>
+            <p style={{ margin: '0 0 1.25rem', color: 'var(--text-muted)', fontSize: '0.85rem', lineHeight: '1.4' }}>
+              Selecciona primero la <strong>Location</strong> y luego el perfil al que deseas mover esta reseña (pasará a <strong>⭐ Reseñas de Google Maps Publicadas</strong> del perfil).
+            </p>
+
+            <form onSubmit={handleConfirmAssign}>
+              <div className="form-group" style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                  1. Seleccionar Location *
+                </label>
+                <select
+                  className="input-field"
+                  value={assignLocationId}
+                  onChange={(e) => handleAssignLocationChange(e.target.value)}
+                  required
+                >
+                  <option value="">-- Selecciona una ubicación --</option>
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={String(loc.id)}>
+                      {loc.location} ({loc.state}) {loc.is_shared === 1 ? '🌐' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.35rem', fontWeight: 'bold' }}>
+                  2. Seleccionar Perfil / Usuario de la Location *
+                </label>
+                {loadingAssignProfiles ? (
+                  <div style={{ padding: '0.6rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                    Cargando perfiles de la ubicación...
+                  </div>
+                ) : !assignLocationId ? (
+                  <div style={{ padding: '0.6rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                    Primero selecciona una ubicación arriba.
+                  </div>
+                ) : assignProfiles.length === 0 ? (
+                  <div style={{ padding: '0.6rem', fontSize: '0.85rem', color: '#f59e0b' }}>
+                    No hay perfiles activos asignados a esta ubicación.
+                  </div>
+                ) : (
+                  <select
+                    className="input-field"
+                    value={assignProfileId}
+                    onChange={(e) => setAssignProfileId(e.target.value)}
+                    required
+                  >
+                    {assignProfiles.map((prof) => (
+                      <option key={prof.id} value={String(prof.id)}>
+                        #{prof.id} - {prof.name} {prof.lastname} {prof.gmail ? `(${prof.gmail})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setAssignReview(null)} disabled={assigning}>
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ background: '#10b981', borderColor: '#10b981' }}
+                  disabled={assigning || !assignProfileId}
+                >
+                  <UserPlus size={16} /> {assigning ? 'Moviendo...' : 'Asignar y Mover al Perfil'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

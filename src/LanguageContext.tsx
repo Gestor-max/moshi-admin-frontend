@@ -51,6 +51,10 @@ export const translations = {
     send_to_admin_confirm: "¿Estás seguro de que deseas enviar este perfil al Administrador principal?",
     send_to_admin_warning: "Una vez transferido, la propiedad del perfil pasará al administrador y dejará de aparecer en tu cuenta.",
     send_to_admin_success: "Perfil enviado exitosamente al Administrador.",
+    send_to_admin2: "Enviar a Admin 2",
+    send_to_admin2_title: "Enviar a Administrador 2",
+    send_to_admin2_confirm: "¿Estás seguro de que deseas enviar este perfil al Administrador 2?",
+    send_to_admin2_success: "Perfil enviado exitosamente al Administrador 2.",
     confirm_send: "Confirmar Envío",
     
     // Dashboard
@@ -209,6 +213,10 @@ export const translations = {
     send_to_admin_confirm: "Are you sure you want to send this profile to the primary Administrator?",
     send_to_admin_warning: "Once transferred, profile ownership will belong to the administrator and will no longer appear in your account.",
     send_to_admin_success: "Profile sent to Administrator successfully.",
+    send_to_admin2: "Send to Admin 2",
+    send_to_admin2_title: "Send to Administrator 2",
+    send_to_admin2_confirm: "Are you sure you want to send this profile to Administrator 2?",
+    send_to_admin2_success: "Profile sent to Administrator 2 successfully.",
     confirm_send: "Confirm Send",
     
     // Dashboard
