@@ -447,13 +447,15 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
         if (Number(p.status) === 6) return false;
       }
 
-      // Search filter: name, lastname, gmail, profile_email
+      // Search filter: id, name, lastname, gmail, profile_email
       if (search.trim()) {
-        const query = search.toLowerCase();
+        const query = search.trim().toLowerCase();
+        const normalizedIdQuery = query.replace(/^#/, '');
         const fullName = `${p.name || ''} ${p.lastname || ''}`.toLowerCase();
         const gmail = (p.gmail || '').toLowerCase();
         const profEmail = (p.profile_email || '').toLowerCase();
-        const matchesSearch = fullName.includes(query) || gmail.includes(query) || profEmail.includes(query);
+        const idMatches = normalizedIdQuery.length > 0 && /^\d+$/.test(normalizedIdQuery) && String(p.id) === normalizedIdQuery;
+        const matchesSearch = idMatches || fullName.includes(query) || gmail.includes(query) || profEmail.includes(query);
         if (!matchesSearch) return false;
       }
 
@@ -562,7 +564,7 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
             <input
               type="text"
               className="input-field"
-              placeholder="Buscar por nombre o correo (Gmail / Perfil)..."
+              placeholder="Buscar por ID, nombre o correo (Gmail / Perfil)..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{ paddingLeft: '2.4rem', width: '100%' }}

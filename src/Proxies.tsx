@@ -1,8 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { useLanguage } from './LanguageContext';
-import { Server, Plus, Search, Trash2, Edit2, X, Save } from 'lucide-react';
+import { Server, Plus, Search, Trash2, Edit2, X, Save, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
+
+interface LocationItem {
+  id: number;
+  state: string;
+  location: string;
+}
 
 interface ProxyItem {
   id: number;
@@ -10,14 +16,26 @@ interface ProxyItem {
   port: string;
   username: string;
   password: string;
+  location_id?: number | null;
+  location?: LocationItem | null;
 }
 
 const Proxies: React.FC = () => {
   const { t } = useLanguage();
   const [proxies, setProxies] = useState<ProxyItem[]>([]);
+  const [locations, setLocations] = useState<LocationItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [editingProxy, setEditingProxy] = useState<ProxyItem | null>(null);
+
+  const fetchLocations = async () => {
+    try {
+      const res = await api.get('/locations');
+      setLocations(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const fetchProxies = async (searchQuery = '') => {
     try {
@@ -32,6 +50,7 @@ const Proxies: React.FC = () => {
 
   useEffect(() => {
     fetchProxies();
+    fetchLocations();
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -58,6 +77,7 @@ const Proxies: React.FC = () => {
         port: editingProxy.port,
         username: editingProxy.username,
         password: editingProxy.password,
+        location_id: editingProxy.location_id ?? null,
       });
       setEditingProxy(null);
       fetchProxies(search);
@@ -107,6 +127,10 @@ const Proxies: React.FC = () => {
                 </div>
                 <p style={{ margin: '0.5rem 0' }}>
                   <strong>{t('user_label')}:</strong> {proxy.username || t('no_user')}
+                </p>
+                <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.35rem', color: proxy.location ? 'var(--text-main)' : 'var(--text-muted)', fontSize: '0.9rem' }}>
+                  <MapPin size={14} color={proxy.location ? 'var(--primary)' : 'var(--text-muted)'} />
+                  <span>{proxy.location ? `${proxy.location.location} (${proxy.location.state})` : 'Sin ubicación'}</span>
                 </p>
               </div>
               <div className="card-actions">
@@ -165,6 +189,25 @@ const Proxies: React.FC = () => {
                   onChange={(e) => setEditingProxy({ ...editingProxy, password: e.target.value })}
                   required
                 />
+              </div>
+              <div className="form-group">
+                <label>Ubicación (Opcional)</label>
+                <select
+                  value={editingProxy.location_id ?? ''}
+                  onChange={(e) =>
+                    setEditingProxy({
+                      ...editingProxy,
+                      location_id: e.target.value ? parseInt(e.target.value, 10) : null,
+                    })
+                  }
+                >
+                  <option value="">Sin ubicación</option>
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.location} ({loc.state})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="modal-actions">
                 <button type="button" className="cancel-btn" onClick={() => setEditingProxy(null)}>

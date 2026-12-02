@@ -28,6 +28,9 @@ import LinkedProfiles from './LinkedProfiles';
 import Automations from './Automations';
 import Profile from './Profile';
 import Users from './Users';
+import Customers from './Customers';
+import Orders from './Orders';
+import OrderDetail from './OrderDetail';
 import Layout from './Layout';
 import './index.css';
 
@@ -77,6 +80,9 @@ function App() {
             <Route path="/profiles/:profileId/activities" element={<ProtectedRoute><ProfileActivities /></ProtectedRoute>} />
             <Route path="/proxies" element={<ProtectedRoute><Proxies /></ProtectedRoute>} />
             <Route path="/proxies/new" element={<ProtectedRoute><NewProxy /></ProtectedRoute>} />
+            <Route path="/customers" element={<ProtectedRoute><Customers /></ProtectedRoute>} />
+            <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
+            <Route path="/orders/:orderId" element={<ProtectedRoute><OrderDetail /></ProtectedRoute>} />
             <Route path="/locations" element={<ProtectedRoute><Locations /></ProtectedRoute>} />
             <Route path="/locations/:locationId/activities" element={<ProtectedRoute><LocationActivities /></ProtectedRoute>} />
             <Route path="/schedules" element={<ProtectedRoute><Schedules /></ProtectedRoute>} />

@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { useLanguage } from './LanguageContext';
 import { useNavigate, Link } from 'react-router-dom';
 import { Server, Save, ArrowLeft, FileText, Settings } from 'lucide-react';
+
+interface LocationItem {
+  id: number;
+  state: string;
+  location: string;
+}
 
 const NewProxy: React.FC = () => {
   const { t } = useLanguage();
@@ -13,9 +19,15 @@ const NewProxy: React.FC = () => {
   const [port, setPort] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const [locations, setLocations] = useState<LocationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    api.get('/locations').then((res) => setLocations(res.data)).catch(console.error);
+  }, []);
 
   const handleProxyStringChange = (val: string) => {
     setProxyString(val);
@@ -62,7 +74,13 @@ const NewProxy: React.FC = () => {
     }
 
     try {
-      await api.post('/proxies', { ip: finalIp, port: finalPort, username: finalUsername, password: finalPassword });
+      await api.post('/proxies', {
+        ip: finalIp,
+        port: finalPort,
+        username: finalUsername,
+        password: finalPassword,
+        location_id: locationId ? parseInt(locationId, 10) : null,
+      });
       navigate('/proxies');
     } catch (err: any) {
       console.error(err);
@@ -192,6 +210,21 @@ const NewProxy: React.FC = () => {
               </div>
             </>
           )}
+
+          <div className="form-group">
+            <label>Ubicación (Opcional)</label>
+            <select
+              value={locationId}
+              onChange={(e) => setLocationId(e.target.value)}
+            >
+              <option value="">Sin ubicación</option>
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.location} ({loc.state})
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button type="submit" disabled={loading} style={{ marginTop: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', opacity: loading ? 0.7 : 1 }}>
             <Save size={18} /> {loading ? t('loading') : t('save')}

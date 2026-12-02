@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { api } from './api';
 import { useLanguage } from './LanguageContext';
-import { useAuth } from './AuthContext';
-import { UserCheck, Plus, Search, Trash2, Edit2, X, Save, Link as LinkIcon, ListChecks, AlertCircle, Archive, Skull, Send, CheckCircle, MapPin } from 'lucide-react';
+import { UserCheck, Plus, Search, Trash2, Edit2, X, ListChecks, AlertCircle, Archive, Skull, Send, CheckCircle, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface ProxyItem {
@@ -168,39 +167,34 @@ const getStatusBadge = (status?: number) => {
 
 const Profiles: React.FC = () => {
   const { t } = useLanguage();
-  const { user } = useAuth();
   const [profiles, setProfiles] = useState<ProfileItem[]>([]);
-  const [websites, setWebsites] = useState<WebsiteItem[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [locations, setLocations] = useState<{ id: number; location: string; state: string }[]>([]);
   const [selectedLocationId, setSelectedLocationId] = useState<number | 'all' | 'none'>('all');
 
-  // Quick Modal for adding a website account to a specific profile
-  const [addingSiteToProfile, setAddingSiteToProfile] = useState<ProfileItem | null>(null);
-  const [selectedWebsiteId, setSelectedWebsiteId] = useState('');
-  const [siteEmail, setSiteEmail] = useState('');
-  const [sitePassword, setSitePassword] = useState('');
-  const [siteCookie, setSiteCookie] = useState('');
-  const [modalError, setModalError] = useState('');
-
-  // Modal para Transferir a Admin / Admin 2
-  const [confirmTransfer, setConfirmTransfer] = useState<{ profile: ProfileItem; target: 'admin' | 'admin2' } | null>(null);
+  // Modal para Transferir a otro usuario
+  interface TransferUserOption {
+    id: number;
+    email: string;
+    name?: string | null;
+  }
+  const [transferUsers, setTransferUsers] = useState<TransferUserOption[]>([]);
+  const [confirmTransfer, setConfirmTransfer] = useState<{ profile: ProfileItem; targetUser: TransferUserOption } | null>(null);
   const [transferringId, setTransferringId] = useState<number | null>(null);
   const [transferSuccess, setTransferSuccess] = useState<string | null>(null);
 
-  const handleTransferToAdmin = async (profile: ProfileItem, target: 'admin' | 'admin2') => {
+  const handleTransferToUser = async (profile: ProfileItem, targetUser: TransferUserOption) => {
     try {
       setTransferringId(profile.id);
-      const endpoint = target === 'admin2' ? 'transfer-to-admin2' : 'transfer-to-admin';
-      await api.patch(`/profiles/${profile.id}/${endpoint}`);
+      await api.patch(`/profiles/${profile.id}/transfer`, { target_user_id: targetUser.id });
       setConfirmTransfer(null);
-      setTransferSuccess(target === 'admin2' ? t('send_to_admin2_success') : t('send_to_admin_success'));
+      setTransferSuccess(`Perfil enviado exitosamente a ${targetUser.id} - ${targetUser.email}.`);
       setTimeout(() => setTransferSuccess(null), 4000);
       fetchProfiles(search);
     } catch (err: any) {
       console.error(err);
-      alert(err.response?.data?.message || 'Error al transferir el perfil al administrador');
+      alert(err.response?.data?.message || 'Error al transferir el perfil');
     } finally {
       setTransferringId(null);
     }
@@ -218,18 +212,6 @@ const Profiles: React.FC = () => {
     }
   };
 
-  const fetchWebsites = async () => {
-    try {
-      const res = await api.get('/websites');
-      setWebsites(res.data);
-      if (res.data.length > 0) {
-        setSelectedWebsiteId(String(res.data[0].id));
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const fetchLocations = async () => {
     try {
       const res = await api.get('/locations');
@@ -239,10 +221,19 @@ const Profiles: React.FC = () => {
     }
   };
 
+  const fetchTransferUsers = async () => {
+    try {
+      const res = await api.get('/profiles/transfer-users');
+      setTransferUsers(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   useEffect(() => {
     fetchProfiles();
-    fetchWebsites();
     fetchLocations();
+    fetchTransferUsers();
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -271,35 +262,6 @@ const Profiles: React.FC = () => {
       fetchProfiles(search);
     } catch (err) {
       console.error(err);
-    }
-  };
-
-  const openAddSiteModal = (profile: ProfileItem) => {
-    setAddingSiteToProfile(profile);
-    setSiteEmail(profile.profile_email || profile.gmail || '');
-    setSitePassword('');
-    setSiteCookie('');
-    setModalError('');
-  };
-
-  const handleCreateProfileSiteAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!addingSiteToProfile || !selectedWebsiteId) return;
-    setModalError('');
-
-    try {
-      await api.post('/websites/accounts', {
-          profile_id: addingSiteToProfile.id,
-          website_id: Number(selectedWebsiteId),
-          email: siteEmail,
-          password: sitePassword,
-          cookie: siteCookie,
-        });
-
-      setAddingSiteToProfile(null);
-      fetchProfiles(search);
-    } catch (err: any) {
-      setModalError(err.response?.data?.message || 'Error al vincular sitio web al perfil.');
     }
   };
 
@@ -370,7 +332,7 @@ const Profiles: React.FC = () => {
               type="text"
               className="input-field"
               style={{ paddingLeft: '2.75rem' }}
-              placeholder="Buscar por nombre, correo..."
+              placeholder="Buscar por ID, nombre, correo..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -426,7 +388,7 @@ const Profiles: React.FC = () => {
           </button>
         </div>
       ) : (
-        <div className="card" style={{ padding: 0, overflowX: 'auto', width: '100%' }}>
+        <div className="data-table-wrapper">
           <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
             <thead>
               <tr style={{ background: 'var(--surface-hover)', borderBottom: '1px solid var(--border)' }}>
@@ -437,9 +399,6 @@ const Profiles: React.FC = () => {
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Gmail</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Proxy</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Ubicación</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>🛰️ Location Proxy</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>🔄 Location Proxy Alt</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>País</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'right' }}>Acciones</th>
               </tr>
             </thead>
@@ -530,94 +489,62 @@ const Profiles: React.FC = () => {
                         <span style={{ color: 'var(--text-muted)' }}>Sin Ubicación</span>
                       )}
                     </td>
-                    <td style={{ padding: '1rem', fontSize: '0.85rem' }}>
-                      {p.location_proxy ? (
-                        <span className="badge" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
-                          {p.location_proxy.location} ({p.location_proxy.state})
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>-</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '1rem', fontSize: '0.85rem' }}>
-                      {p.location_proxy_alt ? (
-                        <span className="badge" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
-                          {p.location_proxy_alt.location} ({p.location_proxy_alt.state})
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--text-muted)' }}>-</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      {p.pais_iso || '-'}
-                    </td>
-                    <td style={{ padding: '1rem', textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                    <td style={{ padding: '1rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'inline-flex', gap: '0.4rem', justifyContent: 'flex-end', flexWrap: 'nowrap', alignItems: 'center' }}>
                         <Link
                           to={`/profiles/${p.id}/activities`}
                           className="btn btn-secondary"
-                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', background: 'var(--primary)', color: 'white', borderColor: 'var(--primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', background: 'var(--primary)', color: 'white', borderColor: 'var(--primary)', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}
                           title="Ver y Gestionar Actividades"
                         >
                           <ListChecks size={14} /> Actividades
                         </Link>
-                        {user?.rol === 2 && (
-                          <>
-                            <button
-                              className="btn btn-secondary"
-                              style={{
-                                padding: '0.35rem 0.6rem',
-                                fontSize: '0.8rem',
-                                color: '#059669',
-                                borderColor: 'rgba(5, 150, 105, 0.4)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                              }}
-                              title={t('send_to_admin')}
-                              onClick={() => setConfirmTransfer({ profile: p, target: 'admin' })}
-                              disabled={transferringId === p.id}
-                            >
-                              <Send size={14} /> {t('send_to_admin')}
-                            </button>
-                            <button
-                              className="btn btn-secondary"
-                              style={{
-                                padding: '0.35rem 0.6rem',
-                                fontSize: '0.8rem',
-                                color: '#0ea5e9',
-                                borderColor: 'rgba(14, 165, 233, 0.4)',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '0.3rem',
-                              }}
-                              title={t('send_to_admin2')}
-                              onClick={() => setConfirmTransfer({ profile: p, target: 'admin2' })}
-                              disabled={transferringId === p.id}
-                            >
-                              <Send size={14} /> {t('send_to_admin2')}
-                            </button>
-                          </>
+                        {transferUsers.length > 0 && (
+                          <select
+                            aria-label="Enviar perfil a usuario"
+                            value=""
+                            disabled={transferringId === p.id}
+                            onChange={(e) => {
+                              const selectedId = Number(e.target.value);
+                              const targetUser = transferUsers.find((u) => u.id === selectedId);
+                              if (targetUser) {
+                                setConfirmTransfer({ profile: p, targetUser });
+                              }
+                            }}
+                            style={{
+                              padding: '0.35rem 0.55rem',
+                              fontSize: '0.8rem',
+                              borderRadius: '0.375rem',
+                              border: '1px solid rgba(5, 150, 105, 0.45)',
+                              background: 'rgba(5, 150, 105, 0.08)',
+                              color: '#059669',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              width: 'auto',
+                              minWidth: '125px',
+                              margin: 0,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <option value="">Enviar a...</option>
+                            {transferUsers.map((u) => (
+                              <option key={u.id} value={u.id}>
+                                {u.id} - {u.email}
+                              </option>
+                            ))}
+                          </select>
                         )}
-                        <button
-                          className="btn btn-secondary"
-                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem' }}
-                          title="Vincular Sitio Web"
-                          onClick={() => openAddSiteModal(p)}
-                        >
-                          <LinkIcon size={14} /> Vincular
-                        </button>
                         <Link
                           to={`/profiles/${p.id}/edit`}
                           className="btn btn-secondary"
-                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}
                           title="Editar Perfil"
                         >
                           <Edit2 size={14} /> Editar
                         </Link>
                         <button
                           className="btn btn-secondary"
-                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.4)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                          style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', color: '#f59e0b', borderColor: 'rgba(245, 158, 11, 0.4)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', whiteSpace: 'nowrap' }}
                           title="Archivar Perfil"
                           onClick={() => handleArchive(p.id)}
                         >
@@ -649,89 +576,12 @@ const Profiles: React.FC = () => {
         </div>
       )}
 
-      {/* Modal para Vincular Sitio Web */}
-      {addingSiteToProfile && (
-        <div className="modal-backdrop">
-          <div className="modal-content" style={{ maxWidth: '450px' }}>
-            <div className="modal-header">
-              <h2>Vincular Sitio Web a {addingSiteToProfile.name}</h2>
-              <button className="modal-close" onClick={() => setAddingSiteToProfile(null)}>
-                <X size={20} />
-              </button>
-            </div>
-            {modalError && (
-              <div className="error-message" style={{ margin: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertCircle size={18} /> {modalError}
-              </div>
-            )}
-            <form onSubmit={handleCreateProfileSiteAccount} className="modal-body">
-              <div className="form-group">
-                <label>Selecciona Sitio Web</label>
-                <select
-                  className="input-field"
-                  value={selectedWebsiteId}
-                  onChange={(e) => setSelectedWebsiteId(e.target.value)}
-                  required
-                >
-                  {websites.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.name} ({w.url})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label>Email o Usuario en Sitio Web</label>
-                <input
-                  type="email"
-                  className="input-field"
-                  value={siteEmail}
-                  onChange={(e) => setSiteEmail(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Contraseña en Sitio Web</label>
-                <input
-                  type="password"
-                  className="input-field"
-                  value={sitePassword}
-                  onChange={(e) => setSitePassword(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Cookie (Opcional)</label>
-                <textarea
-                  className="input-field"
-                  value={siteCookie}
-                  onChange={(e) => setSiteCookie(e.target.value)}
-                  rows={2}
-                />
-              </div>
-
-              <div className="modal-footer" style={{ padding: 0, marginTop: '1.5rem' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setAddingSiteToProfile(null)}>
-                  Cancelar
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  <Save size={18} /> Vincular Sitio
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal para Confirmar Enviar a Admin / Admin 2 */}
+      {/* Modal para Confirmar Enviar a Usuario */}
       {confirmTransfer && (
         <div className="modal-backdrop">
           <div className="modal-content" style={{ maxWidth: '480px' }}>
             <div className="modal-header">
-              <h2>{confirmTransfer.target === 'admin2' ? t('send_to_admin2_title') : t('send_to_admin_title')}</h2>
+              <h2>Enviar Perfil</h2>
               <button
                 className="modal-close"
                 onClick={() => setConfirmTransfer(null)}
@@ -742,7 +592,7 @@ const Profiles: React.FC = () => {
             </div>
             <div className="modal-body" style={{ padding: '1.25rem 0' }}>
               <p style={{ marginBottom: '1rem', fontSize: '0.95rem', lineHeight: '1.5' }}>
-                {confirmTransfer.target === 'admin2' ? t('send_to_admin2_confirm') : t('send_to_admin_confirm')} (<strong>{confirmTransfer.profile.name} {confirmTransfer.profile.lastname}</strong>)
+                ¿Estás seguro de que deseas enviar el perfil <strong>#{confirmTransfer.profile.id} - {confirmTransfer.profile.name} {confirmTransfer.profile.lastname}</strong> al usuario <strong>{confirmTransfer.targetUser.id} - {confirmTransfer.targetUser.email}</strong>?
               </p>
               <div
                 style={{
@@ -758,7 +608,7 @@ const Profiles: React.FC = () => {
                 }}
               >
                 <AlertCircle size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>{t('send_to_admin_warning')}</span>
+                <span>Una vez transferido, la propiedad del perfil pasará al usuario destino y dejará de aparecer en tu cuenta.</span>
               </div>
             </div>
             <div className="modal-footer" style={{ padding: 0, marginTop: '1.5rem', display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
@@ -774,10 +624,10 @@ const Profiles: React.FC = () => {
                 type="button"
                 className="btn btn-primary"
                 style={{
-                  background: confirmTransfer.target === 'admin2' ? '#0ea5e9' : '#059669',
-                  borderColor: confirmTransfer.target === 'admin2' ? '#0ea5e9' : '#059669',
+                  background: '#059669',
+                  borderColor: '#059669',
                 }}
-                onClick={() => handleTransferToAdmin(confirmTransfer.profile, confirmTransfer.target)}
+                onClick={() => handleTransferToUser(confirmTransfer.profile, confirmTransfer.targetUser)}
                 disabled={transferringId !== null}
               >
                 <Send size={16} /> {transferringId ? '...' : t('confirm_send')}
