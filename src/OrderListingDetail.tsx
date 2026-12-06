@@ -1,0 +1,559 @@
+import React, { useState, useEffect } from 'react';
+import { api } from './api';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft, Plus, Edit2, Trash2, X, Save, MapPin,
+  ExternalLink, User, Star, Building2, Calendar, Repeat, Upload
+} from 'lucide-react';
+
+interface LocationItem {
+  id: number;
+  state: string;
+  location: string;
+}
+
+interface ProfileOption {
+  id: number;
+  name: string;
+  lastname: string;
+  gmail?: string | null;
+}
+
+interface ListingReviewItem {
+  id: number;
+  order_id: number;
+  listing_id?: number | null;
+  review: string;
+  review_url?: string | null;
+  location_id?: number | null;
+  location?: LocationItem | null;
+  status: number;
+  applied_at?: string | null;
+  profile_id?: number | null;
+  profile?: ProfileOption | null;
+  notes?: string | null;
+}
+
+interface ListingDetailData {
+  id: number;
+  order_id: number;
+  business_name: string;
+  gmaps_url: string;
+  location_id?: number | null;
+  location?: LocationItem | null;
+  total_reviews: number;
+  frequency: number;
+  start_date?: string | null;
+  end_date?: string | null;
+  order?: {
+    id: number;
+    customer?: { id: number; name: string; email?: string | null };
+  };
+  items: ListingReviewItem[];
+}
+
+const REVIEW_STATUS_META: Record<number, { label: string; color: string; bg: string }> = {
+  0: { label: 'Pendiente', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)' },
+  1: { label: 'Asignada', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
+  2: { label: 'Publicada', color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' },
+  3: { label: 'Cancelada', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.15)' },
+};
+
+const OrderListingDetail: React.FC = () => {
+  const { orderId, listingId } = useParams<{ orderId: string; listingId: string }>();
+  const [listing, setListing] = useState<ListingDetailData | null>(null);
+  const [locations, setLocations] = useState<LocationItem[]>([]);
+  const [profiles, setProfiles] = useState<ProfileOption[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [showItemModal, setShowItemModal] = useState(false);
+  const [editingItem, setEditingItem] = useState<ListingReviewItem | null>(null);
+  const [review, setReview] = useState('');
+  const [reviewUrl, setReviewUrl] = useState('');
+  const [status, setStatus] = useState('0');
+  const [appliedAt, setAppliedAt] = useState('');
+  const [profileId, setProfileId] = useState('');
+  const [locationId, setLocationId] = useState('');
+  const [notes, setNotes] = useState('');
+  const [savingItem, setSavingItem] = useState(false);
+
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [savingBulk, setSavingBulk] = useState(false);
+
+  const [showAssignDatesModal, setShowAssignDatesModal] = useState(false);
+  const [assignStartDate, setAssignStartDate] = useState('');
+  const [assigningDates, setAssigningDates] = useState(false);
+
+  const fetchListing = async () => {
+    if (!orderId || !listingId) return;
+    setLoading(true);
+    try {
+      const res = await api.get(`/orders/${orderId}/listings/${listingId}`);
+      setListing(res.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchListing();
+    api.get('/locations').then((r) => setLocations(r.data || [])).catch(console.error);
+    api.get('/profiles?archived=all&zombie=all').then((r) => setProfiles(r.data || [])).catch(console.error);
+  }, [orderId, listingId]);
+
+  const openCreateModal = () => {
+    setEditingItem(null);
+    setReview('');
+    setReviewUrl('');
+    setStatus('0');
+    setAppliedAt('');
+    setProfileId('');
+    setLocationId(listing?.location_id ? String(listing.location_id) : '');
+    setNotes('');
+    setShowItemModal(true);
+  };
+
+  const openEditModal = (item: ListingReviewItem) => {
+    setEditingItem(item);
+    setReview(item.review || '');
+    setReviewUrl(item.review_url || '');
+    setStatus(String(item.status ?? 0));
+    setAppliedAt(item.applied_at || '');
+    setProfileId(item.profile_id ? String(item.profile_id) : '');
+    setLocationId(item.location_id ? String(item.location_id) : '');
+    setNotes(item.notes || '');
+    setShowItemModal(true);
+  };
+
+  const handleSaveItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderId || !listingId) return;
+    setSavingItem(true);
+    try {
+      const payload = {
+        review: review.trim(),
+        review_url: reviewUrl.trim(),
+        status: parseInt(status || '0', 10),
+        applied_at: appliedAt,
+        profile_id: profileId ? parseInt(profileId, 10) : null,
+        location_id: locationId ? parseInt(locationId, 10) : null,
+        notes: notes.trim(),
+      };
+      if (editingItem) {
+        await api.patch(`/orders/${orderId}/listings/${listingId}/items/${editingItem.id}`, payload);
+      } else {
+        await api.post(`/orders/${orderId}/listings/${listingId}/items`, payload);
+      }
+      setShowItemModal(false);
+      setEditingItem(null);
+      fetchListing();
+    } catch (err) {
+      console.error(err);
+      alert('Error al guardar la reseña');
+    } finally {
+      setSavingItem(false);
+    }
+  };
+
+  const handleSaveBulk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderId || !listingId) return;
+    const lines = bulkText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length === 0) return;
+
+    setSavingBulk(true);
+    try {
+      await api.post(`/orders/${orderId}/listings/${listingId}/items/bulk`, {
+        items: lines.map((text) => ({ review: text })),
+      });
+      setShowBulkModal(false);
+      setBulkText('');
+      fetchListing();
+    } catch (err) {
+      console.error(err);
+      alert('Error en carga masiva');
+    } finally {
+      setSavingBulk(false);
+    }
+  };
+
+  const handleDeleteItem = async (itemId: number) => {
+    if (!orderId || !listingId) return;
+    if (!window.confirm('¿Estás seguro de eliminar esta reseña?')) return;
+    try {
+      await api.delete(`/orders/${orderId}/listings/${listingId}/items/${itemId}`);
+      fetchListing();
+    } catch (err) {
+      console.error(err);
+      alert('Error al eliminar la reseña');
+    }
+  };
+
+  const openAssignDatesModal = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    setAssignStartDate(listing?.start_date?.trim() || today);
+    setShowAssignDatesModal(true);
+  };
+
+  const handleAssignDates = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderId || !listingId) return;
+    setAssigningDates(true);
+    try {
+      await api.post(`/orders/${orderId}/listings/${listingId}/assign-dates`, {
+        start_date: assignStartDate,
+      });
+      setShowAssignDatesModal(false);
+      fetchListing();
+    } catch (err) {
+      console.error(err);
+      alert('Error al asignar fechas');
+    } finally {
+      setAssigningDates(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="dashboard">Cargando...</div>;
+  }
+
+  if (!listing) {
+    return (
+      <div className="dashboard">
+        <Link to={`/orders/${orderId}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', textDecoration: 'none', marginBottom: '1rem' }}>
+          <ArrowLeft size={18} /> Volver a Orden #{orderId}
+        </Link>
+        <div>Ficha no encontrada.</div>
+      </div>
+    );
+  }
+
+  const unscheduledCount = listing.items.filter(
+    (item) => !item.applied_at || item.applied_at.trim() === '',
+  ).length;
+
+  return (
+    <div className="dashboard">
+      <Link to={`/orders/${orderId}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', textDecoration: 'none', marginBottom: '1.25rem' }}>
+        <ArrowLeft size={18} /> Volver a Orden #{orderId}
+      </Link>
+
+      <div className="item-card" style={{ marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+              <Building2 size={24} color="var(--primary)" />
+              <h1 style={{ margin: 0, fontSize: '1.5rem' }}>{listing.business_name}</h1>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Ficha #{listing.id}</span>
+            </div>
+
+            {listing.order?.customer && (
+              <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                <User size={15} color="var(--primary)" />
+                <strong>Cliente:</strong> {listing.order.customer.name} (Orden #{listing.order_id})
+              </p>
+            )}
+
+            <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+              <Star size={15} color="#f59e0b" />
+              <span><strong>Meta:</strong> {listing.total_reviews} | <strong>Cargadas:</strong> {listing.items.length}</span>
+              <span>·</span>
+              <Repeat size={15} color="var(--primary)" />
+              <span><strong>{listing.frequency} semanal</strong></span>
+            </p>
+
+            {(listing.start_date || listing.end_date) && (
+              <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                <Calendar size={15} />
+                <span>{listing.start_date || '—'} → {listing.end_date || '—'}</span>
+              </p>
+            )}
+
+            <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+              {listing.location && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.85rem', padding: '0.2rem 0.6rem', borderRadius: '999px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)' }}>
+                  <MapPin size={13} /> {listing.location.location} ({listing.location.state})
+                </span>
+              )}
+              {listing.gmaps_url && (
+                <a href={listing.gmaps_url} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.9rem' }}>
+                  Abrir Google Maps <ExternalLink size={13} />
+                </a>
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            {unscheduledCount > 0 && (
+              <button
+                type="button"
+                className="edit-btn"
+                onClick={openAssignDatesModal}
+                style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+              >
+                <Calendar size={16} /> Asignar Fecha ({unscheduledCount})
+              </button>
+            )}
+            <button
+              type="button"
+              className="edit-btn"
+              onClick={() => setShowBulkModal(true)}
+              style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+            >
+              <Upload size={16} /> Carga Masiva
+            </button>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '0.45rem' }}
+            >
+              <Plus size={18} /> Agregar Reseña
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <h2 style={{ marginBottom: '1rem' }}>Reseñas de la Ficha ({listing.items.length})</h2>
+
+      {listing.items.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
+          No hay reseñas cargadas para esta ficha todavía.
+        </div>
+      ) : (
+        <div className="list-container">
+          {listing.items.map((item) => {
+            const st = REVIEW_STATUS_META[item.status ?? 0] || REVIEW_STATUS_META[0];
+            return (
+              <div key={item.id} className="item-card">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <strong style={{ color: 'var(--primary)' }}>Reseña #{item.id}</strong>
+                    <span
+                      className="badge"
+                      style={{
+                        background: st.bg,
+                        color: st.color,
+                        border: `1px solid ${st.color}44`,
+                        borderRadius: '9999px',
+                      }}
+                    >
+                      {st.label}
+                    </span>
+                  </div>
+
+                  <p style={{ margin: '0.4rem 0', fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}>
+                    {item.review}
+                  </p>
+
+                  {item.location && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                      <MapPin size={12} /> {item.location.location} ({item.location.state})
+                    </p>
+                  )}
+
+                  {item.profile && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <User size={13} color="var(--primary)" />
+                      <span>
+                        Perfil: <strong>#{item.profile.id} - {item.profile.name} {item.profile.lastname}</strong>
+                        {item.profile.gmail ? ` (${item.profile.gmail})` : ''}
+                      </span>
+                    </p>
+                  )}
+
+                  {item.applied_at && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <Calendar size={13} /> Fecha aplicación: <strong>{item.applied_at}</strong>
+                    </p>
+                  )}
+
+                  {item.review_url && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem' }}>
+                      <a href={item.review_url} target="_blank" rel="noreferrer" style={{ color: '#10b981', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        Ver reseña publicada <ExternalLink size={12} />
+                      </a>
+                    </p>
+                  )}
+
+                  {item.notes && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.83rem', color: 'var(--text-muted)' }}>
+                      <strong>Notas:</strong> {item.notes}
+                    </p>
+                  )}
+                </div>
+
+                <div className="card-actions">
+                  <button className="edit-btn" onClick={() => openEditModal(item)}>
+                    <Edit2 size={16} /> Editar
+                  </button>
+                  <button className="delete-btn" onClick={() => handleDeleteItem(item.id)}>
+                    <Trash2 size={16} /> Eliminar
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showItemModal && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h2>{editingItem ? `Editar Reseña #${editingItem.id}` : 'Nueva Reseña'}</h2>
+              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setShowItemModal(false)} />
+            </div>
+            <form onSubmit={handleSaveItem}>
+              <div className="form-group">
+                <label>Texto de la Reseña *</label>
+                <textarea
+                  value={review}
+                  onChange={(e) => setReview(e.target.value)}
+                  rows={3}
+                  required
+                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
+                />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label>Status</label>
+                  <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <option value="0">0 - Pendiente</option>
+                    <option value="1">1 - Asignada</option>
+                    <option value="2">2 - Publicada</option>
+                    <option value="3">3 - Cancelada</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Fecha Aplicación</label>
+                  <input type="date" value={appliedAt} onChange={(e) => setAppliedAt(e.target.value)} />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Perfil Asignado (Opcional)</label>
+                <select value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+                  <option value="">Sin perfil asignado</option>
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      #{p.id} - {p.name} {p.lastname} ({p.gmail || '-'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Ubicación (heredada de ficha)</label>
+                <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+                  <option value="">Sin ubicación</option>
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.location} ({loc.state})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Review URL (Opcional)</label>
+                <input
+                  type="url"
+                  value={reviewUrl}
+                  onChange={(e) => setReviewUrl(e.target.value)}
+                  placeholder="https://maps.google.com/..."
+                />
+              </div>
+              <div className="form-group">
+                <label>Notas (Opcional)</label>
+                <textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={2}
+                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
+                />
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="cancel-btn" onClick={() => setShowItemModal(false)}>
+                  Cancelar
+                </button>
+                <button type="submit" disabled={savingItem} style={{ margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                  <Save size={18} /> {savingItem ? 'Guardando...' : 'Guardar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showBulkModal && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h2>Carga Masiva de Reseñas</h2>
+              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setShowBulkModal(false)} />
+            </div>
+            <form onSubmit={handleSaveBulk}>
+              <div className="form-group">
+                <label>Una reseña por línea (heredan ubicación de la ficha)</label>
+                <textarea
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                  placeholder="Excelente servicio, muy recomendado.&#10;Muy buena atención y rapidez."
+                  rows={8}
+                  required
+                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
+                />
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="cancel-btn" onClick={() => setShowBulkModal(false)}>
+                  Cancelar
+                </button>
+                <button type="submit" disabled={savingBulk} style={{ margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                  <Upload size={18} /> {savingBulk ? 'Guardando...' : 'Cargar Reseñas'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showAssignDatesModal && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h2>Asignar Fechas por Frecuencia</h2>
+              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setShowAssignDatesModal(false)} />
+            </div>
+            <form onSubmit={handleAssignDates}>
+              <p style={{ margin: '0 0 1rem 0', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                Se asignará fecha a <strong>{unscheduledCount}</strong> reseña(s) sin fecha usando una frecuencia de <strong>{listing.frequency} semanal</strong>.
+              </p>
+              <div className="form-group">
+                <label>Fecha de inicio *</label>
+                <input
+                  type="date"
+                  value={assignStartDate}
+                  onChange={(e) => setAssignStartDate(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="modal-actions">
+                <button type="button" className="cancel-btn" onClick={() => setShowAssignDatesModal(false)}>
+                  Cancelar
+                </button>
+                <button type="submit" disabled={assigningDates} style={{ margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                  <Calendar size={18} /> {assigningDates ? 'Asignando...' : 'Asignar Fechas'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default OrderListingDetail;

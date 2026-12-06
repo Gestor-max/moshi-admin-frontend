@@ -18,6 +18,7 @@ interface OrderItemSummary {
   created_at: string;
   customer?: CustomerOption;
   _count?: {
+    listings?: number;
     items: number;
   };
 }
@@ -265,7 +266,7 @@ const Orders: React.FC = () => {
                 <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
                   <Star size={14} color="#f59e0b" />
                   <span>
-                    Total reseñas: <strong>{order.total_reviews}</strong> ({order._count?.items ?? 0} items)
+                    Total reseñas: <strong>{order.total_reviews}</strong> ({order._count?.listings ?? 0} fichas · {order._count?.items ?? 0} reseñas)
                   </span>
                 </p>
 

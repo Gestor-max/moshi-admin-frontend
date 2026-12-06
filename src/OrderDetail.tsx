@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Edit2, Trash2, X, Save, MapPin, ExternalLink, User, Star, FileText, ShoppingBag } from 'lucide-react';
+import {
+  ArrowLeft, Plus, Edit2, Trash2, X, Save, MapPin,
+  ExternalLink, User, Star, FileText, ShoppingBag, Building2, Calendar, Repeat, Eye
+} from 'lucide-react';
 
 interface LocationItem {
   id: number;
@@ -9,17 +12,19 @@ interface LocationItem {
   location: string;
 }
 
-interface OrderItemRecord {
+interface OrderListingRecord {
   id: number;
   order_id: number;
-  customer_id: number;
-  review: string;
-  client?: string | null;
+  business_name: string;
   gmaps_url: string;
-  review_url?: string | null;
   location_id?: number | null;
   location?: LocationItem | null;
-  notes?: string | null;
+  total_reviews: number;
+  frequency: number;
+  start_date?: string | null;
+  end_date?: string | null;
+  items?: { id: number; status: number }[];
+  _count?: { items: number };
 }
 
 interface OrderDetailData {
@@ -35,7 +40,7 @@ interface OrderDetailData {
     email?: string | null;
     description?: string | null;
   };
-  items: OrderItemRecord[];
+  listings: OrderListingRecord[];
 }
 
 const ORDER_STATUS_META: Record<number, { label: string; color: string; bg: string }> = {
@@ -57,15 +62,16 @@ const OrderDetail: React.FC = () => {
   const [orderNotes, setOrderNotes] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
 
-  const [showItemModal, setShowItemModal] = useState(false);
-  const [editingItem, setEditingItem] = useState<OrderItemRecord | null>(null);
-  const [review, setReview] = useState('');
-  const [client, setClient] = useState('');
+  const [showListingModal, setShowListingModal] = useState(false);
+  const [editingListing, setEditingListing] = useState<OrderListingRecord | null>(null);
+  const [businessName, setBusinessName] = useState('');
   const [gmapsUrl, setGmapsUrl] = useState('');
-  const [reviewUrl, setReviewUrl] = useState('');
   const [locationId, setLocationId] = useState('');
-  const [itemNotes, setItemNotes] = useState('');
-  const [savingItem, setSavingItem] = useState(false);
+  const [listingTotalReviews, setListingTotalReviews] = useState('0');
+  const [frequency, setFrequency] = useState('1');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [savingListing, setSavingListing] = useState(false);
 
   const fetchOrder = async () => {
     if (!orderId) return;
@@ -122,66 +128,69 @@ const OrderDetail: React.FC = () => {
     }
   };
 
-  const openCreateItemModal = () => {
-    setEditingItem(null);
-    setReview('');
-    setClient('');
+  const openCreateListingModal = () => {
+    setEditingListing(null);
+    setBusinessName('');
     setGmapsUrl('');
-    setReviewUrl('');
     setLocationId('');
-    setItemNotes('');
-    setShowItemModal(true);
+    setListingTotalReviews('0');
+    setFrequency('1');
+    setStartDate('');
+    setEndDate('');
+    setShowListingModal(true);
   };
 
-  const openEditItemModal = (item: OrderItemRecord) => {
-    setEditingItem(item);
-    setReview(item.review || '');
-    setClient(item.client || '');
-    setGmapsUrl(item.gmaps_url || '');
-    setReviewUrl(item.review_url || '');
-    setLocationId(item.location_id ? String(item.location_id) : '');
-    setItemNotes(item.notes || '');
-    setShowItemModal(true);
+  const openEditListingModal = (listing: OrderListingRecord) => {
+    setEditingListing(listing);
+    setBusinessName(listing.business_name || '');
+    setGmapsUrl(listing.gmaps_url || '');
+    setLocationId(listing.location_id ? String(listing.location_id) : '');
+    setListingTotalReviews(String(listing.total_reviews ?? 0));
+    setFrequency(String(listing.frequency ?? 1));
+    setStartDate(listing.start_date || '');
+    setEndDate(listing.end_date || '');
+    setShowListingModal(true);
   };
 
-  const handleSaveItem = async (e: React.FormEvent) => {
+  const handleSaveListing = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!order) return;
-    setSavingItem(true);
+    setSavingListing(true);
     try {
       const payload = {
-        review: review.trim(),
-        client: client.trim(),
+        business_name: businessName.trim(),
         gmaps_url: gmapsUrl.trim(),
-        review_url: reviewUrl.trim(),
         location_id: locationId ? parseInt(locationId, 10) : null,
-        notes: itemNotes.trim(),
+        total_reviews: parseInt(listingTotalReviews || '0', 10),
+        frequency: parseInt(frequency || '1', 10),
+        start_date: startDate,
+        end_date: endDate,
       };
-      if (editingItem) {
-        await api.patch(`/orders/${order.id}/items/${editingItem.id}`, payload);
+      if (editingListing) {
+        await api.patch(`/orders/${order.id}/listings/${editingListing.id}`, payload);
       } else {
-        await api.post(`/orders/${order.id}/items`, payload);
+        await api.post(`/orders/${order.id}/listings`, payload);
       }
-      setShowItemModal(false);
-      setEditingItem(null);
+      setShowListingModal(false);
+      setEditingListing(null);
       fetchOrder();
     } catch (err) {
       console.error(err);
-      alert('Error al guardar el item');
+      alert('Error al guardar la ficha');
     } finally {
-      setSavingItem(false);
+      setSavingListing(false);
     }
   };
 
-  const handleDeleteItem = async (itemId: number) => {
+  const handleDeleteListing = async (listingId: number) => {
     if (!order) return;
-    if (!window.confirm('¿Estás seguro de eliminar este item?')) return;
+    if (!window.confirm('¿Estás seguro de eliminar esta ficha y todas sus reseñas?')) return;
     try {
-      await api.delete(`/orders/${order.id}/items/${itemId}`);
+      await api.delete(`/orders/${order.id}/listings/${listingId}`);
       fetchOrder();
     } catch (err) {
       console.error(err);
-      alert('Error al eliminar el item');
+      alert('Error al eliminar la ficha');
     }
   };
 
@@ -199,6 +208,8 @@ const OrderDetail: React.FC = () => {
       </div>
     );
   }
+
+  const listings = order.listings || [];
 
   return (
     <div className="dashboard">
@@ -237,7 +248,7 @@ const OrderDetail: React.FC = () => {
             </p>
             <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <Star size={16} color="#f59e0b" />
-              <strong>Total Reseñas:</strong> {order.total_reviews} | <strong>Items asociados:</strong> {order.items.length}
+              <strong>Total Reseñas Orden:</strong> {order.total_reviews} | <strong>Fichas:</strong> {listings.length}
             </p>
             {order.notes && (
               <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'flex-start', gap: '0.45rem', color: 'var(--text-muted)' }}>
@@ -252,80 +263,92 @@ const OrderDetail: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={openCreateItemModal}
+              onClick={openCreateListingModal}
               style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}
             >
-              <Plus size={18} /> Agregar Item
+              <Plus size={18} /> Nueva Ficha
             </button>
           </div>
         </div>
       </div>
 
-      <h2 style={{ marginBottom: '1rem' }}>Items de la Orden ({order.items.length})</h2>
+      <h2 style={{ marginBottom: '1rem' }}>Fichas de Negocio ({listings.length})</h2>
 
-      {order.items.length === 0 ? (
+      {listings.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-          Esta orden aún no tiene items asociados.
+          Esta orden aún no tiene fichas registradas. Haz clic en <strong>Nueva Ficha</strong> para agregar una.
         </div>
       ) : (
         <div className="list-container">
-          {order.items.map((item) => (
-            <div key={item.id} className="item-card">
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', gap: '0.5rem' }}>
-                  <strong style={{ color: 'var(--primary)' }}>Item #{item.id}</strong>
-                  {item.location && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', padding: '0.2rem 0.5rem', borderRadius: '999px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)' }}>
-                      <MapPin size={12} /> {item.location.location} ({item.location.state})
+          {listings.map((listing) => {
+            const publishedCount = (listing.items || []).filter((i) => i.status === 2).length;
+            const totalItemsCount = listing._count?.items ?? (listing.items || []).length;
+            return (
+              <div key={listing.id} className="item-card">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.6rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Building2 size={18} color="var(--primary)" />
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: '1.05rem' }}>{listing.business_name}</h3>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Ficha #{listing.id}</span>
+                      </div>
+                    </div>
+                    {listing.location && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem', padding: '0.2rem 0.5rem', borderRadius: '999px', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)' }}>
+                        <MapPin size={12} /> {listing.location.location} ({listing.location.state})
+                      </span>
+                    )}
+                  </div>
+
+                  <p style={{ margin: '0.35rem 0', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Star size={14} color="#f59e0b" />
+                    <span>
+                      Reseñas: <strong>{publishedCount}</strong> publicadas / <strong>{totalItemsCount}</strong> cargadas (meta: <strong>{listing.total_reviews}</strong>)
                     </span>
+                  </p>
+
+                  <p style={{ margin: '0.35rem 0', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Repeat size={14} color="var(--primary)" />
+                    <span>Frecuencia: <strong>{listing.frequency} semanal</strong></span>
+                  </p>
+
+                  {(listing.start_date || listing.end_date) && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <Calendar size={14} />
+                      <span>{listing.start_date || '—'} → {listing.end_date || '—'}</span>
+                    </p>
+                  )}
+
+                  {listing.gmaps_url && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem' }}>
+                      <a href={listing.gmaps_url} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        Ver en Google Maps <ExternalLink size={12} />
+                      </a>
+                    </p>
                   )}
                 </div>
 
-                {item.client && (
-                  <p style={{ margin: '0.3rem 0', fontSize: '0.9rem' }}>
-                    <strong>Cliente / Negocio:</strong> {item.client}
-                  </p>
-                )}
-
-                <p style={{ margin: '0.4rem 0', fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}>
-                  <strong>Reseña:</strong> {item.review}
-                </p>
-
-                {item.gmaps_url && (
-                  <p style={{ margin: '0.35rem 0', fontSize: '0.85rem' }}>
-                    <strong>GMaps URL:</strong>{' '}
-                    <a href={item.gmaps_url} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', wordBreak: 'break-all' }}>
-                      Abrir <ExternalLink size={12} />
-                    </a>
-                  </p>
-                )}
-
-                {item.review_url && (
-                  <p style={{ margin: '0.35rem 0', fontSize: '0.85rem' }}>
-                    <strong>Review URL:</strong>{' '}
-                    <a href={item.review_url} target="_blank" rel="noreferrer" style={{ color: '#10b981', display: 'inline-flex', alignItems: 'center', gap: '0.25rem', wordBreak: 'break-all' }}>
-                      Ver reseña <ExternalLink size={12} />
-                    </a>
-                  </p>
-                )}
-
-                {item.notes && (
-                  <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                    <strong>Notas:</strong> {item.notes}
-                  </p>
-                )}
+                <div className="card-actions" style={{ flexWrap: 'wrap' }}>
+                  <Link to={`/orders/${order.id}/listings/${listing.id}`} style={{ textDecoration: 'none', flex: 1 }}>
+                    <button
+                      type="button"
+                      className="edit-btn"
+                      style={{ width: '100%', background: 'var(--primary)', color: 'white', borderColor: 'var(--primary)' }}
+                    >
+                      <Eye size={16} /> Reseñas
+                    </button>
+                  </Link>
+                  <button className="edit-btn" onClick={() => openEditListingModal(listing)}>
+                    <Edit2 size={16} /> Editar
+                  </button>
+                  <button className="delete-btn" onClick={() => handleDeleteListing(listing.id)}>
+                    <Trash2 size={16} /> Eliminar
+                  </button>
+                </div>
               </div>
-
-              <div className="card-actions">
-                <button className="edit-btn" onClick={() => openEditItemModal(item)}>
-                  <Edit2 size={16} /> Editar
-                </button>
-                <button className="delete-btn" onClick={() => handleDeleteItem(item.id)}>
-                  <Trash2 size={16} /> Eliminar
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -382,32 +405,22 @@ const OrderDetail: React.FC = () => {
         </div>
       )}
 
-      {showItemModal && (
+      {showListingModal && (
         <div className="modal-overlay">
           <div className="modal-content">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-              <h2>{editingItem ? `Editar Item #${editingItem.id}` : 'Nuevo Item'}</h2>
-              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setShowItemModal(false)} />
+              <h2>{editingListing ? `Editar Ficha #${editingListing.id}` : 'Nueva Ficha de Negocio'}</h2>
+              <X size={24} style={{ cursor: 'pointer' }} onClick={() => setShowListingModal(false)} />
             </div>
-            <form onSubmit={handleSaveItem}>
+            <form onSubmit={handleSaveListing}>
               <div className="form-group">
-                <label>Reseña *</label>
-                <textarea
-                  value={review}
-                  onChange={(e) => setReview(e.target.value)}
-                  placeholder="Texto de la reseña..."
-                  rows={3}
-                  required
-                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
-                />
-              </div>
-              <div className="form-group">
-                <label>Client (Opcional)</label>
+                <label>Nombre del Negocio (Cliente) *</label>
                 <input
                   type="text"
-                  value={client}
-                  onChange={(e) => setClient(e.target.value)}
-                  placeholder="Nombre del negocio / cliente en el item"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="Ej. Tacos El Güero"
+                  required
                 />
               </div>
               <div className="form-group">
@@ -418,15 +431,6 @@ const OrderDetail: React.FC = () => {
                   onChange={(e) => setGmapsUrl(e.target.value)}
                   placeholder="https://maps.google.com/..."
                   required
-                />
-              </div>
-              <div className="form-group">
-                <label>Review URL (Opcional)</label>
-                <input
-                  type="url"
-                  value={reviewUrl}
-                  onChange={(e) => setReviewUrl(e.target.value)}
-                  placeholder="https://maps.google.com/..."
                 />
               </div>
               <div className="form-group">
@@ -444,21 +448,55 @@ const OrderDetail: React.FC = () => {
                 </select>
               </div>
               <div className="form-group">
-                <label>Notas (Opcional)</label>
-                <textarea
-                  value={itemNotes}
-                  onChange={(e) => setItemNotes(e.target.value)}
-                  placeholder="Notas adicionales..."
-                  rows={2}
-                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
+                <label>Total Reseñas *</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={listingTotalReviews}
+                  onChange={(e) => setListingTotalReviews(e.target.value)}
+                  required
                 />
               </div>
+              <div className="form-group">
+                <label>Frecuencia Semanal *</label>
+                <select
+                  value={frequency}
+                  onChange={(e) => setFrequency(e.target.value)}
+                  required
+                >
+                  <option value="1">1 semanal</option>
+                  <option value="2">2 semanal</option>
+                  <option value="3">3 semanal</option>
+                  <option value="4">4 semanal</option>
+                  <option value="5">5 semanal</option>
+                  <option value="6">6 semanal</option>
+                  <option value="7">7 semanal</option>
+                </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label>Fecha Inicio</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Fecha Fin</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </div>
+              </div>
               <div className="modal-actions">
-                <button type="button" className="cancel-btn" onClick={() => setShowItemModal(false)}>
+                <button type="button" className="cancel-btn" onClick={() => setShowListingModal(false)}>
                   Cancelar
                 </button>
-                <button type="submit" disabled={savingItem} style={{ margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                  <Save size={18} /> {savingItem ? 'Guardando...' : 'Guardar'}
+                <button type="submit" disabled={savingListing} style={{ margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
+                  <Save size={18} /> {savingListing ? 'Guardando...' : 'Guardar'}
                 </button>
               </div>
             </form>
