@@ -28,6 +28,7 @@ import {
   History,
   Calendar,
   Eye,
+  Star,
 } from 'lucide-react';
 
 interface TagItem {
@@ -110,6 +111,7 @@ interface ProfileItem {
   proxy_id?: number | null;
   location_id?: number | null;
   status?: number;
+  is_favorite?: boolean;
   tag?: TagItem;
   lote?: LoteItem;
   proxy?: ProxyItem;
@@ -987,6 +989,14 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
                       onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-main)')}
                       title={`Ver historial de ${p.name} ${p.lastname}`}
                     >
+                      {p.is_favorite && (
+                        <Star
+                          size={14}
+                          fill="#eab308"
+                          color="#eab308"
+                          style={{ verticalAlign: 'middle', marginRight: '0.3rem', display: 'inline' }}
+                        />
+                      )}
                       {p.name} {p.lastname}
                     </button>
                   </div>

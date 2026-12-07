@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { Link } from 'react-router-dom';
-import { Users, Plus, Search, Trash2, Edit2, X, Save, Mail, FileText, ShoppingBag } from 'lucide-react';
+import { Users, Plus, Search, Trash2, Edit2, X, Save, Mail, FileText, ShoppingBag, Building2 } from 'lucide-react';
 
 interface CustomerItem {
   id: number;
@@ -11,6 +11,7 @@ interface CustomerItem {
   created_at?: string;
   _count?: {
     orders: number;
+    listings?: number;
   };
 }
 
@@ -160,12 +161,14 @@ const Customers: React.FC = () => {
                   </p>
                 )}
 
-                <p style={{ margin: '0.5rem 0 0', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--primary)' }}>
-                  <ShoppingBag size={14} />
-                  <Link to={`/orders?customer_id=${customer.id}`} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 500 }}>
-                    {customer._count?.orders ?? 0} órdenes
+                <div style={{ margin: '0.5rem 0 0', display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.85rem', flexWrap: 'wrap' }}>
+                  <Link to={`/orders?customer_id=${customer.id}`} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <ShoppingBag size={14} /> {customer._count?.orders ?? 0} órdenes
                   </Link>
-                </p>
+                  <Link to={`/customers/${customer.id}`} style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <Building2 size={14} /> {customer._count?.listings ?? 0} fichas
+                  </Link>
+                </div>
               </div>
 
               <div className="card-actions">

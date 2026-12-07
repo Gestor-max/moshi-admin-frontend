@@ -30,6 +30,7 @@ import Automations from './Automations';
 import Profile from './Profile';
 import Users from './Users';
 import Customers from './Customers';
+import CustomerListings from './CustomerListings';
 import Orders from './Orders';
 import OrderDetail from './OrderDetail';
 import OrderListingDetail from './OrderListingDetail';
@@ -85,6 +86,7 @@ function App() {
             <Route path="/proxies" element={<ProtectedRoute><Proxies /></ProtectedRoute>} />
             <Route path="/proxies/new" element={<ProtectedRoute><NewProxy /></ProtectedRoute>} />
             <Route path="/customers" element={<ProtectedRoute><Customers /></ProtectedRoute>} />
+            <Route path="/customers/:customerId" element={<ProtectedRoute><CustomerListings /></ProtectedRoute>} />
             <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
             <Route path="/orders-calendar" element={<ProtectedRoute><OrdersCalendar /></ProtectedRoute>} />
             <Route path="/orders/:orderId" element={<ProtectedRoute><OrderDetail /></ProtectedRoute>} />

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { api } from './api';
 import { useLanguage } from './LanguageContext';
-import { UserCheck, Plus, Search, Trash2, Edit2, X, ListChecks, AlertCircle, Archive, Skull, Send, CheckCircle, MapPin } from 'lucide-react';
+import { UserCheck, Plus, Search, Trash2, Edit2, X, ListChecks, AlertCircle, Archive, Skull, Send, CheckCircle, MapPin, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface ProxyItem {
@@ -91,6 +91,7 @@ interface ProfileItem {
   lote_id?: number | null;
   status?: number;
   is_zombie?: number;
+  is_favorite?: boolean;
   empleo?: string;
   educacion?: string;
   ubicacion?: string;
@@ -291,6 +292,17 @@ const Profiles: React.FC = () => {
     }
   };
 
+  const handleToggleFavorite = async (id: number, current: boolean) => {
+    const next = !current;
+    setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, is_favorite: next } : p)));
+    try {
+      await api.patch(`/profiles/${id}/favorite`, { is_favorite: next });
+    } catch (err: any) {
+      setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, is_favorite: current } : p)));
+      alert(err.response?.data?.message || 'Error al actualizar favorito.');
+    }
+  };
+
   return (
     <div className="dashboard" style={{ width: '100%', maxWidth: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
@@ -409,8 +421,26 @@ const Profiles: React.FC = () => {
                   <tr key={p.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '1rem', fontSize: '0.875rem', fontWeight: 600 }}>#{p.id}</td>
                     <td style={{ padding: '1rem' }}>
-                      <div style={{ fontWeight: 600, color: 'var(--text)' }}>
-                        {p.name} {p.lastname}
+                      <div style={{ fontWeight: 600, color: 'var(--text)', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleFavorite(p.id, Boolean(p.is_favorite))}
+                          title={p.is_favorite ? 'Quitar de favoritos' : 'Marcar como favorito'}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            padding: 0,
+                            margin: 0,
+                            width: 'auto',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            color: p.is_favorite ? '#eab308' : '#cbd5e1',
+                          }}
+                        >
+                          <Star size={16} fill={p.is_favorite ? '#eab308' : 'none'} />
+                        </button>
+                        <span>{p.name} {p.lastname}</span>
                       </div>
                     </td>
                     <td style={{ padding: '1rem' }}>

@@ -1,12 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ShoppingBag, Plus, Search, Trash2, Edit2, X, Save, Eye, User, FileText, Star } from 'lucide-react';
+import { ShoppingBag, Plus, Search, Trash2, Edit2, X, Save, Eye, User, FileText, Star, Building2 } from 'lucide-react';
+
+interface CustomerListingPreview {
+  id: number;
+  business_name: string;
+  gmaps_url: string;
+  total_reviews: number;
+  frequency: number;
+  location?: { id: number; state: string; location: string } | null;
+}
 
 interface CustomerOption {
   id: number;
   name: string;
   email?: string | null;
+  _count?: { listings?: number };
 }
 
 interface OrderItemSummary {
@@ -48,6 +58,8 @@ const Orders: React.FC = () => {
   const [status, setStatus] = useState('0');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [customerListings, setCustomerListings] = useState<CustomerListingPreview[]>([]);
+  const [loadingListings, setLoadingListings] = useState(false);
 
   const fetchCustomers = async () => {
     try {
@@ -83,6 +95,22 @@ const Orders: React.FC = () => {
     fetchCustomers();
     fetchOrders(search, initialCustomerId, filterStatus);
   }, []);
+
+  useEffect(() => {
+    if (!showModal || !customerId) {
+      setCustomerListings([]);
+      return;
+    }
+    setLoadingListings(true);
+    api
+      .get(`/customers/${customerId}/listings`)
+      .then((res) => setCustomerListings(res.data || []))
+      .catch((err) => {
+        console.error(err);
+        setCustomerListings([]);
+      })
+      .finally(() => setLoadingListings(false));
+  }, [showModal, customerId]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,53 +205,51 @@ const Orders: React.FC = () => {
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-        <form onSubmit={handleSearch} className="search-bar" style={{ flex: 1, minWidth: '240px', marginBottom: 0 }}>
-          <Search size={20} className="search-icon" />
-          <input
-            type="text"
-            placeholder="Buscar por cliente o notas..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'stretch' }}>
+        <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.5rem', flex: '1 1 280px', alignItems: 'stretch' }}>
+          <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
+            <Search size={20} className="search-icon" />
+            <input
+              type="text"
+              placeholder="Buscar por cliente o notas..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <button
+            type="submit"
+            style={{ width: 'auto', margin: 0, display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0 1rem', whiteSpace: 'nowrap' }}
+          >
+            <Search size={16} /> Buscar
+          </button>
         </form>
-        <select
-          value={filterCustomerId}
-          onChange={(e) => handleCustomerFilterChange(e.target.value)}
-          style={{
-            padding: '0.75rem 1rem',
-            borderRadius: '0.5rem',
-            border: '1px solid var(--border-color, #333)',
-            background: 'var(--bg-card, #1e293b)',
-            color: 'inherit',
-            minWidth: '200px',
-          }}
-        >
-          <option value="">Todos los clientes</option>
-          {customers.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <select
-          value={filterStatus}
-          onChange={(e) => handleStatusFilterChange(e.target.value)}
-          style={{
-            padding: '0.75rem 1rem',
-            borderRadius: '0.5rem',
-            border: '1px solid var(--border-color, #333)',
-            background: 'var(--bg-card, #1e293b)',
-            color: 'inherit',
-            minWidth: '170px',
-          }}
-        >
-          <option value="all">Todos los status</option>
-          <option value="0">0 - Pendiente</option>
-          <option value="1">1 - Activa</option>
-          <option value="2">2 - Finalizada</option>
-          <option value="3">3 - Cancelada</option>
-        </select>
+        <div className="filter-select" style={{ minWidth: '200px' }}>
+          <select
+            value={filterCustomerId}
+            onChange={(e) => handleCustomerFilterChange(e.target.value)}
+            style={{ width: '100%' }}
+          >
+            <option value="">Todos los clientes</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="filter-select" style={{ minWidth: '170px' }}>
+          <select
+            value={filterStatus}
+            onChange={(e) => handleStatusFilterChange(e.target.value)}
+            style={{ width: '100%' }}
+          >
+            <option value="all">Todos los status</option>
+            <option value="0">0 - Pendiente</option>
+            <option value="1">1 - Activa</option>
+            <option value="2">2 - Finalizada</option>
+            <option value="3">3 - Cancelada</option>
+          </select>
+        </div>
       </div>
 
       {loading ? (
@@ -266,7 +292,7 @@ const Orders: React.FC = () => {
                 <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
                   <Star size={14} color="#f59e0b" />
                   <span>
-                    Total reseñas: <strong>{order.total_reviews}</strong> ({order._count?.listings ?? 0} fichas · {order._count?.items ?? 0} reseñas)
+                    Total reseñas: <strong>{order.total_reviews}</strong> ({order.customer?._count?.listings ?? order._count?.listings ?? 0} fichas · {order._count?.items ?? 0} reseñas)
                   </span>
                 </p>
 
@@ -324,6 +350,37 @@ const Orders: React.FC = () => {
                   ))}
                 </select>
               </div>
+              {customerId && (
+                <div className="form-group">
+                  <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>Fichas del cliente ({customerListings.length})</span>
+                    <Link to={`/customers/${customerId}`} style={{ fontSize: '0.82rem', color: 'var(--primary)' }}>
+                      Gestionar fichas
+                    </Link>
+                  </label>
+                  {loadingListings ? (
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Cargando fichas...</div>
+                  ) : customerListings.length === 0 ? (
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '0.6rem 0.75rem', borderRadius: '0.5rem', border: '1px dashed #cbd5e1' }}>
+                      Este cliente aún no tiene fichas registradas.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', maxHeight: '150px', overflowY: 'auto', padding: '0.5rem', borderRadius: '0.5rem', border: '1px solid #cbd5e1' }}>
+                      {customerListings.map((l) => (
+                        <div key={l.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.85rem', gap: '0.5rem' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: 500 }}>
+                            <Building2 size={14} color="var(--primary)" />
+                            {l.business_name}
+                          </span>
+                          <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                            {l.frequency} semanal · Meta {l.total_reviews}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="form-group">
                 <label>Total Reseñas</label>
                 <input

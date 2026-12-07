@@ -110,6 +110,7 @@ const NewProfile: React.FC = () => {
     gmail_new_password: '',
     gmail_new_recovery_email: '',
     gmail_change_2fa: false,
+    is_favorite: false,
     status: 1,
   });
 
@@ -203,6 +204,7 @@ const NewProfile: React.FC = () => {
           proxy_id: formData.proxy_id ? Number(formData.proxy_id) : null,
           proxy2_id: formData.proxy2_id ? Number(formData.proxy2_id) : null,
           gmail_change_2fa: Boolean(formData.gmail_change_2fa),
+          is_favorite: Boolean(formData.is_favorite),
           location_id: formData.location_id ? Number(formData.location_id) : null,
           location_proxy_id: formData.location_proxy_id ? Number(formData.location_proxy_id) : null,
           location_proxy_alt_id: formData.location_proxy_alt_id ? Number(formData.location_proxy_alt_id) : null,
@@ -500,6 +502,19 @@ const NewProfile: React.FC = () => {
                 <small style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '0.25rem', display: 'block' }}>
                   Estado operativo: 1=Nuevo, 2=En Preparación, 3=Listo, 4=Trabajando, 5=En Pausa, 6=En Observación.
                 </small>
+              </div>
+
+              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    name="is_favorite"
+                    checked={Boolean(formData.is_favorite)}
+                    onChange={handleChange}
+                    style={{ width: '1.15rem', height: '1.15rem', accentColor: '#eab308', cursor: 'pointer' }}
+                  />
+                  <span>⭐ Perfil Favorito (is_favorite)</span>
+                </label>
               </div>
             </div>
           )}

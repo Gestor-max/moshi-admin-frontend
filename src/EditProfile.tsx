@@ -145,6 +145,7 @@ const EditProfile: React.FC = () => {
     gmail_new_password: '',
     gmail_new_recovery_email: '',
     gmail_change_2fa: false,
+    is_favorite: false,
     status: 1,
   });
 
@@ -232,6 +233,7 @@ const EditProfile: React.FC = () => {
             gmail_new_password: prof.gmail_new_password || '',
             gmail_new_recovery_email: prof.gmail_new_recovery_email || '',
             gmail_change_2fa: Boolean(prof.gmail_change_2fa),
+            is_favorite: Boolean(prof.is_favorite),
             status: prof.status !== undefined && prof.status !== null ? Number(prof.status) : 1,
           });
 
@@ -304,6 +306,7 @@ const EditProfile: React.FC = () => {
           proxy_id: formData.proxy_id ? Number(formData.proxy_id) : null,
           proxy2_id: formData.proxy2_id ? Number(formData.proxy2_id) : null,
           gmail_change_2fa: Boolean(formData.gmail_change_2fa),
+          is_favorite: Boolean(formData.is_favorite),
           location_id: formData.location_id ? Number(formData.location_id) : null,
           location_proxy_id: formData.location_proxy_id ? Number(formData.location_proxy_id) : null,
           location_proxy_alt_id: formData.location_proxy_alt_id ? Number(formData.location_proxy_alt_id) : null,
@@ -598,6 +601,19 @@ const EditProfile: React.FC = () => {
                       <option value={5}>En Pausa</option>
                       <option value={6}>En Observación</option>
                     </select>
+                  </div>
+
+                  <div className="form-group" style={{ marginTop: '0.25rem' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600 }}>
+                      <input
+                        type="checkbox"
+                        name="is_favorite"
+                        checked={Boolean(formData.is_favorite)}
+                        onChange={handleChange}
+                        style={{ width: '1.15rem', height: '1.15rem', accentColor: '#eab308', cursor: 'pointer' }}
+                      />
+                      <span>⭐ Perfil Favorito (is_favorite)</span>
+                    </label>
                   </div>
                 </div>
               </div>
