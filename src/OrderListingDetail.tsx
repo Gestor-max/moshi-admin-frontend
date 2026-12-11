@@ -24,6 +24,8 @@ interface ListingReviewItem {
   order_id: number;
   listing_id?: number | null;
   review: string;
+  suggested_review?: string | null;
+  client_review?: string | null;
   review_url?: string | null;
   image?: string | null;
   location_id?: number | null;
@@ -78,6 +80,8 @@ const OrderListingDetail: React.FC = () => {
   const [showItemModal, setShowItemModal] = useState(false);
   const [editingItem, setEditingItem] = useState<ListingReviewItem | null>(null);
   const [review, setReview] = useState('');
+  const [suggestedReview, setSuggestedReview] = useState('');
+  const [clientReview, setClientReview] = useState('');
   const [reviewUrl, setReviewUrl] = useState('');
   const [imageData, setImageData] = useState('');
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -119,6 +123,8 @@ const OrderListingDetail: React.FC = () => {
   const openCreateModal = () => {
     setEditingItem(null);
     setReview('');
+    setSuggestedReview('');
+    setClientReview('');
     setReviewUrl('');
     setImageData('');
     setStatus('0');
@@ -133,6 +139,8 @@ const OrderListingDetail: React.FC = () => {
   const openEditModal = (item: ListingReviewItem) => {
     setEditingItem(item);
     setReview(item.review || '');
+    setSuggestedReview(item.suggested_review || '');
+    setClientReview(item.client_review || '');
     setReviewUrl(item.review_url || '');
     setImageData(item.image || '');
     setStatus(String(item.status ?? 0));
@@ -187,6 +195,8 @@ const OrderListingDetail: React.FC = () => {
     try {
       const payload = {
         review: review.trim(),
+        suggested_review: suggestedReview.trim(),
+        client_review: clientReview.trim(),
         review_url: reviewUrl.trim(),
         image: imageData,
         status: parseInt(status || '0', 10),
@@ -419,6 +429,18 @@ const OrderListingDetail: React.FC = () => {
                     {item.review}
                   </p>
 
+                  {item.suggested_review && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
+                      <strong>Suggested Review:</strong> {item.suggested_review}
+                    </p>
+                  )}
+
+                  {item.client_review && (
+                    <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
+                      <strong>Client Review:</strong> {item.client_review}
+                    </p>
+                  )}
+
                   {item.location && (
                     <p style={{ margin: '0.35rem 0', fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                       <MapPin size={12} /> {item.location.location} ({item.location.state})
@@ -503,6 +525,24 @@ const OrderListingDetail: React.FC = () => {
                   onChange={(e) => setReview(e.target.value)}
                   rows={3}
                   required
+                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
+                />
+              </div>
+              <div className="form-group">
+                <label>Suggested Review (Optional)</label>
+                <textarea
+                  value={suggestedReview}
+                  onChange={(e) => setSuggestedReview(e.target.value)}
+                  rows={3}
+                  style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
+                />
+              </div>
+              <div className="form-group">
+                <label>Client Review (Optional)</label>
+                <textarea
+                  value={clientReview}
+                  onChange={(e) => setClientReview(e.target.value)}
+                  rows={3}
                   style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
                 />
               </div>
