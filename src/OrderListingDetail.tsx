@@ -28,6 +28,7 @@ interface ListingReviewItem {
   location_id?: number | null;
   location?: LocationItem | null;
   status: number;
+  source?: number;
   applied_at?: string | null;
   profile_id?: number | null;
   profile?: ProfileOption | null;
@@ -59,6 +60,13 @@ const REVIEW_STATUS_META: Record<number, { label: string; color: string; bg: str
   3: { label: 'Cancelada', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.15)' },
 };
 
+const REVIEW_SOURCE_META: Record<number, { label: string; color: string; bg: string }> = {
+  1: { label: 'System', color: '#6366f1', bg: 'rgba(99, 102, 241, 0.15)' },
+  2: { label: 'Tasks', color: '#0ea5e9', bg: 'rgba(14, 165, 233, 0.15)' },
+  3: { label: 'Human', color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' },
+  4: { label: 'Other', color: '#64748b', bg: 'rgba(100, 116, 139, 0.15)' },
+};
+
 const OrderListingDetail: React.FC = () => {
   const { orderId, listingId } = useParams<{ orderId: string; listingId: string }>();
   const [listing, setListing] = useState<ListingDetailData | null>(null);
@@ -71,6 +79,7 @@ const OrderListingDetail: React.FC = () => {
   const [review, setReview] = useState('');
   const [reviewUrl, setReviewUrl] = useState('');
   const [status, setStatus] = useState('0');
+  const [source, setSource] = useState('1');
   const [appliedAt, setAppliedAt] = useState('');
   const [profileId, setProfileId] = useState('');
   const [locationId, setLocationId] = useState('');
@@ -109,6 +118,7 @@ const OrderListingDetail: React.FC = () => {
     setReview('');
     setReviewUrl('');
     setStatus('0');
+    setSource('1');
     setAppliedAt('');
     setProfileId('');
     setLocationId(listing?.location_id ? String(listing.location_id) : '');
@@ -121,6 +131,7 @@ const OrderListingDetail: React.FC = () => {
     setReview(item.review || '');
     setReviewUrl(item.review_url || '');
     setStatus(String(item.status ?? 0));
+    setSource(String(item.source ?? 1));
     setAppliedAt(item.applied_at || '');
     setProfileId(item.profile_id ? String(item.profile_id) : '');
     setLocationId(item.location_id ? String(item.location_id) : '');
@@ -137,6 +148,7 @@ const OrderListingDetail: React.FC = () => {
         review: review.trim(),
         review_url: reviewUrl.trim(),
         status: parseInt(status || '0', 10),
+        source: parseInt(source || '1', 10),
         applied_at: appliedAt,
         profile_id: profileId ? parseInt(profileId, 10) : null,
         location_id: locationId ? parseInt(locationId, 10) : null,
@@ -329,22 +341,36 @@ const OrderListingDetail: React.FC = () => {
         <div className="list-container">
           {listing.items.map((item) => {
             const st = REVIEW_STATUS_META[item.status ?? 0] || REVIEW_STATUS_META[0];
+            const src = REVIEW_SOURCE_META[item.source ?? 1] || REVIEW_SOURCE_META[1];
             return (
               <div key={item.id} className="item-card">
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <strong style={{ color: 'var(--primary)' }}>Reseña #{item.id}</strong>
-                    <span
-                      className="badge"
-                      style={{
-                        background: st.bg,
-                        color: st.color,
-                        border: `1px solid ${st.color}44`,
-                        borderRadius: '9999px',
-                      }}
-                    >
-                      {st.label}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span
+                        className="badge"
+                        style={{
+                          background: src.bg,
+                          color: src.color,
+                          border: `1px solid ${src.color}44`,
+                          borderRadius: '9999px',
+                        }}
+                      >
+                        {src.label}
+                      </span>
+                      <span
+                        className="badge"
+                        style={{
+                          background: st.bg,
+                          color: st.color,
+                          border: `1px solid ${st.color}44`,
+                          borderRadius: '9999px',
+                        }}
+                      >
+                        {st.label}
+                      </span>
+                    </div>
                   </div>
 
                   <p style={{ margin: '0.4rem 0', fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}>
@@ -420,7 +446,7 @@ const OrderListingDetail: React.FC = () => {
                   style={{ width: '100%', padding: '0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color, #333)', background: 'var(--bg-input, rgba(255,255,255,0.05))', color: 'inherit', fontFamily: 'inherit' }}
                 />
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">
                   <label>Status</label>
                   <select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -428,6 +454,15 @@ const OrderListingDetail: React.FC = () => {
                     <option value="1">1 - Asignada</option>
                     <option value="2">2 - Publicada</option>
                     <option value="3">3 - Cancelada</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Source</label>
+                  <select value={source} onChange={(e) => setSource(e.target.value)}>
+                    <option value="1">System</option>
+                    <option value="2">Tasks</option>
+                    <option value="3">Human</option>
+                    <option value="4">Other</option>
                   </select>
                 </div>
                 <div className="form-group">

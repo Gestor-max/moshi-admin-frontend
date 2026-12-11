@@ -111,6 +111,8 @@ const NewProfile: React.FC = () => {
     gmail_new_recovery_email: '',
     gmail_change_2fa: false,
     is_favorite: false,
+    fp_os: 'windows',
+    warm_status: 0,
     status: 1,
   });
 
@@ -201,6 +203,7 @@ const NewProfile: React.FC = () => {
           year_nac: Number(formData.year_nac) || 2000,
           day_nac: Number(formData.day_nac) || 1,
           status: Number(formData.status) || 1,
+          warm_status: Number(formData.warm_status) || 0,
           proxy_id: formData.proxy_id ? Number(formData.proxy_id) : null,
           proxy2_id: formData.proxy2_id ? Number(formData.proxy2_id) : null,
           gmail_change_2fa: Boolean(formData.gmail_change_2fa),
@@ -515,6 +518,36 @@ const NewProfile: React.FC = () => {
                   />
                   <span>⭐ Perfil Favorito (is_favorite)</span>
                 </label>
+              </div>
+
+              <div className="form-group">
+                <label>SO del Fingerprint (MoshiFox / Camoufox)</label>
+                <select
+                  name="fp_os"
+                  className="input-field"
+                  value={formData.fp_os}
+                  onChange={handleChange}
+                >
+                  <option value="windows">Windows</option>
+                  <option value="macos">macOS</option>
+                  <option value="linux">Linux</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Warm Status</label>
+                <select
+                  name="warm_status"
+                  className="input-field"
+                  value={formData.warm_status}
+                  onChange={handleChange}
+                >
+                  <option value={0}>Inactive</option>
+                  <option value={2}>Prepared for warmup</option>
+                  <option value={3}>Warming</option>
+                  <option value={4}>Running</option>
+                  <option value={5}>Paused</option>
+                </select>
               </div>
             </div>
           )}

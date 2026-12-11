@@ -3,7 +3,7 @@ import { api } from './api';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Plus, Edit2, Trash2, X, Save, MapPin,
-  ExternalLink, User, Star, FileText, ShoppingBag, Building2, Calendar, Repeat, Eye
+  ExternalLink, User, Star, FileText, ShoppingBag, Building2, Calendar, Repeat, Eye, EyeOff, Key
 } from 'lucide-react';
 
 interface LocationItem {
@@ -32,6 +32,8 @@ interface OrderDetailData {
   customer_id: number;
   total_reviews: number;
   status: number;
+  username?: string | null;
+  password?: string | null;
   notes?: string | null;
   created_at: string;
   customer?: {
@@ -59,6 +61,10 @@ const OrderDetail: React.FC = () => {
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [orderTotalReviews, setOrderTotalReviews] = useState('0');
   const [orderStatus, setOrderStatus] = useState('0');
+  const [orderUsername, setOrderUsername] = useState('');
+  const [orderPassword, setOrderPassword] = useState('');
+  const [showOrderPassword, setShowOrderPassword] = useState(false);
+  const [showHeaderPassword, setShowHeaderPassword] = useState(false);
   const [orderNotes, setOrderNotes] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
 
@@ -104,6 +110,9 @@ const OrderDetail: React.FC = () => {
     if (!order) return;
     setOrderTotalReviews(String(order.total_reviews ?? 0));
     setOrderStatus(String(order.status ?? 0));
+    setOrderUsername(order.username || '');
+    setOrderPassword(order.password || '');
+    setShowOrderPassword(false);
     setOrderNotes(order.notes || '');
     setShowOrderModal(true);
   };
@@ -116,6 +125,8 @@ const OrderDetail: React.FC = () => {
       await api.patch(`/orders/${order.id}`, {
         total_reviews: parseInt(orderTotalReviews || '0', 10),
         status: parseInt(orderStatus || '0', 10),
+        username: orderUsername.trim(),
+        password: orderPassword,
         notes: orderNotes.trim(),
       });
       setShowOrderModal(false);
@@ -250,6 +261,27 @@ const OrderDetail: React.FC = () => {
               <Star size={16} color="#f59e0b" />
               <strong>Total Reseñas Orden:</strong> {order.total_reviews} | <strong>Fichas:</strong> {listings.length}
             </p>
+            {(order.username || order.password) && (
+              <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', fontSize: '0.9rem' }}>
+                <Key size={15} color="var(--primary)" />
+                {order.username && (
+                  <span><strong>Username:</strong> {order.username}</span>
+                )}
+                {order.password && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <strong>Password:</strong> {showHeaderPassword ? order.password : '••••••••'}
+                    <button
+                      type="button"
+                      onClick={() => setShowHeaderPassword((v) => !v)}
+                      title={showHeaderPassword ? 'Ocultar password' : 'Ver password'}
+                      style={{ background: 'transparent', border: 'none', padding: '0.1rem', margin: 0, width: 'auto', cursor: 'pointer', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      {showHeaderPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </span>
+                )}
+              </p>
+            )}
             {order.notes && (
               <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'flex-start', gap: '0.45rem', color: 'var(--text-muted)' }}>
                 <FileText size={16} style={{ marginTop: '0.15rem', flexShrink: 0 }} />
@@ -382,6 +414,37 @@ const OrderDetail: React.FC = () => {
                   <option value="2">2 - Finalizada</option>
                   <option value="3">3 - Cancelada</option>
                 </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label>Username (Opcional)</label>
+                  <input
+                    type="text"
+                    value={orderUsername}
+                    onChange={(e) => setOrderUsername(e.target.value)}
+                    placeholder="Usuario de acceso..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Password (Opcional)</label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type={showOrderPassword ? 'text' : 'password'}
+                      value={orderPassword}
+                      onChange={(e) => setOrderPassword(e.target.value)}
+                      placeholder="Contraseña..."
+                      style={{ paddingRight: '2.25rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOrderPassword((v) => !v)}
+                      title={showOrderPassword ? 'Ocultar password' : 'Ver password'}
+                      style={{ position: 'absolute', right: '0.5rem', background: 'transparent', border: 'none', padding: '0.2rem', margin: 0, width: 'auto', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      {showOrderPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
               </div>
               <div className="form-group">
                 <label>Notas (Opcional)</label>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ShoppingBag, Plus, Search, Trash2, Edit2, X, Save, Eye, User, FileText, Star, Building2 } from 'lucide-react';
+import { ShoppingBag, Plus, Search, Trash2, Edit2, X, Save, Eye, EyeOff, Key, User, FileText, Star, Building2 } from 'lucide-react';
 
 interface CustomerListingPreview {
   id: number;
@@ -24,6 +24,8 @@ interface OrderItemSummary {
   customer_id: number;
   total_reviews: number;
   status: number;
+  username?: string | null;
+  password?: string | null;
   notes?: string | null;
   created_at: string;
   customer?: CustomerOption;
@@ -56,6 +58,10 @@ const Orders: React.FC = () => {
   const [customerId, setCustomerId] = useState('');
   const [totalReviews, setTotalReviews] = useState('0');
   const [status, setStatus] = useState('0');
+  const [orderUsername, setOrderUsername] = useState('');
+  const [orderPassword, setOrderPassword] = useState('');
+  const [showModalPassword, setShowModalPassword] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [customerListings, setCustomerListings] = useState<CustomerListingPreview[]>([]);
@@ -137,6 +143,9 @@ const Orders: React.FC = () => {
     setCustomerId(filterCustomerId || (customers[0]?.id ? String(customers[0].id) : ''));
     setTotalReviews('0');
     setStatus('0');
+    setOrderUsername('');
+    setOrderPassword('');
+    setShowModalPassword(false);
     setNotes('');
     setShowModal(true);
   };
@@ -146,6 +155,9 @@ const Orders: React.FC = () => {
     setCustomerId(String(order.customer_id));
     setTotalReviews(String(order.total_reviews ?? 0));
     setStatus(String(order.status ?? 0));
+    setOrderUsername(order.username || '');
+    setOrderPassword(order.password || '');
+    setShowModalPassword(false);
     setNotes(order.notes || '');
     setShowModal(true);
   };
@@ -159,6 +171,8 @@ const Orders: React.FC = () => {
         customer_id: parseInt(customerId, 10),
         total_reviews: parseInt(totalReviews || '0', 10),
         status: parseInt(status || '0', 10),
+        username: orderUsername.trim(),
+        password: orderPassword,
         notes: notes.trim(),
       };
       if (editingOrder) {
@@ -296,6 +310,28 @@ const Orders: React.FC = () => {
                   </span>
                 </p>
 
+                {(order.username || order.password) && (
+                  <div style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', flexWrap: 'wrap', color: 'var(--text-muted)' }}>
+                    <Key size={13} color="var(--primary)" />
+                    {order.username && (
+                      <span>Usuario: <strong>{order.username}</strong></span>
+                    )}
+                    {order.password && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        Password: <strong>{visiblePasswords[order.id] ? order.password : '••••••••'}</strong>
+                        <button
+                          type="button"
+                          onClick={() => setVisiblePasswords((prev) => ({ ...prev, [order.id]: !prev[order.id] }))}
+                          title={visiblePasswords[order.id] ? 'Ocultar password' : 'Ver password'}
+                          style={{ background: 'transparent', border: 'none', padding: '0.1rem', margin: 0, width: 'auto', cursor: 'pointer', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center' }}
+                        >
+                          {visiblePasswords[order.id] ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {order.notes && (
                   <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                     <FileText size={14} style={{ marginTop: '0.15rem', flexShrink: 0 }} />
@@ -403,6 +439,37 @@ const Orders: React.FC = () => {
                   <option value="2">2 - Finalizada</option>
                   <option value="3">3 - Cancelada</option>
                 </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label>Username (Opcional)</label>
+                  <input
+                    type="text"
+                    value={orderUsername}
+                    onChange={(e) => setOrderUsername(e.target.value)}
+                    placeholder="Usuario de acceso..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Password (Opcional)</label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type={showModalPassword ? 'text' : 'password'}
+                      value={orderPassword}
+                      onChange={(e) => setOrderPassword(e.target.value)}
+                      placeholder="Contraseña..."
+                      style={{ paddingRight: '2.25rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowModalPassword((v) => !v)}
+                      title={showModalPassword ? 'Ocultar password' : 'Ver password'}
+                      style={{ position: 'absolute', right: '0.5rem', background: 'transparent', border: 'none', padding: '0.2rem', margin: 0, width: 'auto', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      {showModalPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
               </div>
               <div className="form-group">
                 <label>Notas (Opcional)</label>

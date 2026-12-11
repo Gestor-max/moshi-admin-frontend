@@ -146,8 +146,12 @@ const EditProfile: React.FC = () => {
     gmail_new_recovery_email: '',
     gmail_change_2fa: false,
     is_favorite: false,
+    fp_os: 'windows',
+    warm_status: 0,
     status: 1,
   });
+  const [savedFingerprint, setSavedFingerprint] = useState<any>(null);
+  const [clearingFp, setClearingFp] = useState(false);
 
   // Empleo fields
   const [empleo, setEmpleo] = useState({
@@ -234,8 +238,11 @@ const EditProfile: React.FC = () => {
             gmail_new_recovery_email: prof.gmail_new_recovery_email || '',
             gmail_change_2fa: Boolean(prof.gmail_change_2fa),
             is_favorite: Boolean(prof.is_favorite),
+            fp_os: prof.fp_os || 'windows',
+            warm_status: prof.warm_status !== undefined && prof.warm_status !== null ? Number(prof.warm_status) : 0,
             status: prof.status !== undefined && prof.status !== null ? Number(prof.status) : 1,
           });
+          setSavedFingerprint(prof.fingerprint || null);
 
           try {
             if (prof.empleo) setEmpleo(JSON.parse(prof.empleo));
@@ -303,6 +310,7 @@ const EditProfile: React.FC = () => {
           year_nac: Number(formData.year_nac) || 2000,
           day_nac: Number(formData.day_nac) || 1,
           status: Number(formData.status) || 1,
+          warm_status: Number(formData.warm_status) || 0,
           proxy_id: formData.proxy_id ? Number(formData.proxy_id) : null,
           proxy2_id: formData.proxy2_id ? Number(formData.proxy2_id) : null,
           gmail_change_2fa: Boolean(formData.gmail_change_2fa),
@@ -603,6 +611,22 @@ const EditProfile: React.FC = () => {
                     </select>
                   </div>
 
+                  <div className="form-group">
+                    <label>Warm Status</label>
+                    <select
+                      name="warm_status"
+                      className="input-field"
+                      value={formData.warm_status}
+                      onChange={handleChange}
+                    >
+                      <option value={0}>Inactive</option>
+                      <option value={2}>Prepared for warmup</option>
+                      <option value={3}>Warming</option>
+                      <option value={4}>Running</option>
+                      <option value={5}>Paused</option>
+                    </select>
+                  </div>
+
                   <div className="form-group" style={{ marginTop: '0.25rem' }}>
                     <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontWeight: 600 }}>
                       <input
@@ -614,6 +638,51 @@ const EditProfile: React.FC = () => {
                       />
                       <span>⭐ Perfil Favorito (is_favorite)</span>
                     </label>
+                  </div>
+
+                  <div className="form-group" style={{ marginTop: '0.5rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border)' }}>
+                    <label>SO del Fingerprint (MoshiFox / Camoufox)</label>
+                    <select
+                      name="fp_os"
+                      className="input-field"
+                      value={formData.fp_os}
+                      onChange={handleChange}
+                    >
+                      <option value="windows">Windows</option>
+                      <option value="macos">macOS</option>
+                      <option value="linux">Linux</option>
+                    </select>
+                    <div style={{ marginTop: '0.5rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                      {savedFingerprint ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.5rem 0.65rem', borderRadius: '0.45rem', background: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                          <span style={{ color: '#10b981', fontWeight: 600 }}>Fingerprint guardado en BD</span>
+                          <span><strong>UA:</strong> {savedFingerprint?.navigator?.userAgent || '—'}</span>
+                          <span><strong>Pantalla:</strong> {savedFingerprint?.screen?.width || '?'}×{savedFingerprint?.screen?.height || '?'}</span>
+                          <button
+                            type="button"
+                            disabled={clearingFp}
+                            onClick={async () => {
+                              if (!window.confirm('¿Limpiar el fingerprint guardado? Se generará uno nuevo en el próximo arranque en MoshiFox.')) return;
+                              setClearingFp(true);
+                              try {
+                                await api.patch(`/profiles/${profileId}/fingerprint`, { fingerprint: null });
+                                setSavedFingerprint(null);
+                              } catch (err) {
+                                console.error(err);
+                                alert('Error al limpiar fingerprint');
+                              } finally {
+                                setClearingFp(false);
+                              }
+                            }}
+                            style={{ marginTop: '0.35rem', width: 'auto', alignSelf: 'flex-start', padding: '0.3rem 0.65rem', fontSize: '0.78rem', background: '#ef4444' }}
+                          >
+                            {clearingFp ? 'Limpiando...' : 'Limpiar Fingerprint'}
+                          </button>
+                        </div>
+                      ) : (
+                        <span>Sin fingerprint guardado (se generará automáticamente al abrir en MoshiFox).</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
