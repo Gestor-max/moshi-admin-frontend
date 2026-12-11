@@ -24,6 +24,8 @@ interface OrderItemSummary {
   customer_id: number;
   total_reviews: number;
   status: number;
+  no_order?: string | null;
+  no_invoice?: string | null;
   username?: string | null;
   password?: string | null;
   notes?: string | null;
@@ -58,6 +60,8 @@ const Orders: React.FC = () => {
   const [customerId, setCustomerId] = useState('');
   const [totalReviews, setTotalReviews] = useState('0');
   const [status, setStatus] = useState('0');
+  const [noOrder, setNoOrder] = useState('');
+  const [noInvoice, setNoInvoice] = useState('');
   const [orderUsername, setOrderUsername] = useState('');
   const [orderPassword, setOrderPassword] = useState('');
   const [showModalPassword, setShowModalPassword] = useState(false);
@@ -143,6 +147,8 @@ const Orders: React.FC = () => {
     setCustomerId(filterCustomerId || (customers[0]?.id ? String(customers[0].id) : ''));
     setTotalReviews('0');
     setStatus('0');
+    setNoOrder('');
+    setNoInvoice('');
     setOrderUsername('');
     setOrderPassword('');
     setShowModalPassword(false);
@@ -155,6 +161,8 @@ const Orders: React.FC = () => {
     setCustomerId(String(order.customer_id));
     setTotalReviews(String(order.total_reviews ?? 0));
     setStatus(String(order.status ?? 0));
+    setNoOrder(order.no_order || '');
+    setNoInvoice(order.no_invoice || '');
     setOrderUsername(order.username || '');
     setOrderPassword(order.password || '');
     setShowModalPassword(false);
@@ -171,6 +179,8 @@ const Orders: React.FC = () => {
         customer_id: parseInt(customerId, 10),
         total_reviews: parseInt(totalReviews || '0', 10),
         status: parseInt(status || '0', 10),
+        no_order: noOrder.trim(),
+        no_invoice: noInvoice.trim(),
         username: orderUsername.trim(),
         password: orderPassword,
         notes: notes.trim(),
@@ -310,6 +320,13 @@ const Orders: React.FC = () => {
                   </span>
                 </p>
 
+                {(order.no_order || order.no_invoice) && (
+                  <p style={{ margin: '0.3rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    {order.no_order && <span>No. Orden: <strong>{order.no_order}</strong></span>}
+                    {order.no_invoice && <span>No. Factura: <strong>{order.no_invoice}</strong></span>}
+                  </p>
+                )}
+
                 {(order.username || order.password) && (
                   <div style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', flexWrap: 'wrap', color: 'var(--text-muted)' }}>
                     <Key size={13} color="var(--primary)" />
@@ -439,6 +456,26 @@ const Orders: React.FC = () => {
                   <option value="2">2 - Finalizada</option>
                   <option value="3">3 - Cancelada</option>
                 </select>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label>No. Orden (Opcional)</label>
+                  <input
+                    type="text"
+                    value={noOrder}
+                    onChange={(e) => setNoOrder(e.target.value)}
+                    placeholder="Ej. ORD-2026-001"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>No. Factura (Opcional)</label>
+                  <input
+                    type="text"
+                    value={noInvoice}
+                    onChange={(e) => setNoInvoice(e.target.value)}
+                    placeholder="Ej. FAC-001"
+                  />
+                </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                 <div className="form-group">

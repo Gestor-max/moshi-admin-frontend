@@ -25,6 +25,7 @@ interface ListingReviewItem {
   listing_id?: number | null;
   review: string;
   review_url?: string | null;
+  image?: string | null;
   location_id?: number | null;
   location?: LocationItem | null;
   status: number;
@@ -78,6 +79,8 @@ const OrderListingDetail: React.FC = () => {
   const [editingItem, setEditingItem] = useState<ListingReviewItem | null>(null);
   const [review, setReview] = useState('');
   const [reviewUrl, setReviewUrl] = useState('');
+  const [imageData, setImageData] = useState('');
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [status, setStatus] = useState('0');
   const [source, setSource] = useState('1');
   const [appliedAt, setAppliedAt] = useState('');
@@ -117,6 +120,7 @@ const OrderListingDetail: React.FC = () => {
     setEditingItem(null);
     setReview('');
     setReviewUrl('');
+    setImageData('');
     setStatus('0');
     setSource('1');
     setAppliedAt('');
@@ -130,6 +134,7 @@ const OrderListingDetail: React.FC = () => {
     setEditingItem(item);
     setReview(item.review || '');
     setReviewUrl(item.review_url || '');
+    setImageData(item.image || '');
     setStatus(String(item.status ?? 0));
     setSource(String(item.source ?? 1));
     setAppliedAt(item.applied_at || '');
@@ -137,6 +142,42 @@ const OrderListingDetail: React.FC = () => {
     setLocationId(item.location_id ? String(item.location_id) : '');
     setNotes(item.notes || '');
     setShowItemModal(true);
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 1000;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, width, height);
+          setImageData(canvas.toDataURL('image/jpeg', 0.8));
+        } else if (typeof reader.result === 'string') {
+          setImageData(reader.result);
+        }
+      };
+      if (typeof reader.result === 'string') {
+        img.src = reader.result;
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSaveItem = async (e: React.FormEvent) => {
@@ -147,6 +188,7 @@ const OrderListingDetail: React.FC = () => {
       const payload = {
         review: review.trim(),
         review_url: reviewUrl.trim(),
+        image: imageData,
         status: parseInt(status || '0', 10),
         source: parseInt(source || '1', 10),
         applied_at: appliedAt,
@@ -407,6 +449,24 @@ const OrderListingDetail: React.FC = () => {
                     </p>
                   )}
 
+                  {item.image && (
+                    <div style={{ margin: '0.45rem 0' }}>
+                      <img
+                        src={item.image}
+                        alt={`Reseña #${item.id}`}
+                        onClick={() => setPreviewImage(item.image || null)}
+                        style={{
+                          maxWidth: '140px',
+                          maxHeight: '100px',
+                          objectFit: 'cover',
+                          borderRadius: '0.45rem',
+                          border: '1px solid rgba(255,255,255,0.15)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    </div>
+                  )}
+
                   {item.notes && (
                     <p style={{ margin: '0.35rem 0', fontSize: '0.83rem', color: 'var(--text-muted)' }}>
                       <strong>Notas:</strong> {item.notes}
@@ -502,6 +562,27 @@ const OrderListingDetail: React.FC = () => {
                 />
               </div>
               <div className="form-group">
+                <label>Imagen (Opcional)</label>
+                <input type="file" accept="image/*" onChange={handleImageUpload} />
+                {imageData && (
+                  <div style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <img
+                      src={imageData}
+                      alt="Preview"
+                      style={{ maxWidth: '120px', maxHeight: '85px', objectFit: 'cover', borderRadius: '0.4rem', border: '1px solid #cbd5e1' }}
+                    />
+                    <button
+                      type="button"
+                      className="delete-btn"
+                      onClick={() => setImageData('')}
+                      style={{ width: 'auto', margin: 0, padding: '0.35rem 0.7rem', fontSize: '0.8rem' }}
+                    >
+                      Quitar imagen
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="form-group">
                 <label>Notas (Opcional)</label>
                 <textarea
                   value={notes}
@@ -585,6 +666,20 @@ const OrderListingDetail: React.FC = () => {
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {previewImage && (
+        <div
+          className="modal-overlay"
+          onClick={() => setPreviewImage(null)}
+          style={{ cursor: 'pointer', zIndex: 1200 }}
+        >
+          <img
+            src={previewImage}
+            alt="Vista previa"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: '90vw', maxHeight: '88vh', borderRadius: '0.5rem', cursor: 'default' }}
+          />
         </div>
       )}
     </div>

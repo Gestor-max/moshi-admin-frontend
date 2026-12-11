@@ -111,6 +111,7 @@ interface ProfileItem {
   proxy_id?: number | null;
   location_id?: number | null;
   status?: number;
+  warm_status?: number;
   is_favorite?: boolean;
   tag?: TagItem;
   lote?: LoteItem;
@@ -181,6 +182,21 @@ const getStatusBadge = (status?: number) => {
   }
 };
 
+const getWarmStatusBadge = (warmStatus?: number) => {
+  switch (Number(warmStatus ?? 0)) {
+    case 2:
+      return { label: 'Prepared for warmup', bg: 'rgba(245, 158, 11, 0.15)', color: '#d97706', border: 'rgba(245, 158, 11, 0.35)' };
+    case 3:
+      return { label: 'Warming', bg: 'rgba(59, 130, 246, 0.15)', color: '#2563eb', border: 'rgba(59, 130, 246, 0.35)' };
+    case 4:
+      return { label: 'Running', bg: 'rgba(16, 185, 129, 0.15)', color: '#059669', border: 'rgba(16, 185, 129, 0.35)' };
+    case 5:
+      return { label: 'Paused', bg: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.35)' };
+    default:
+      return { label: 'Inactive', bg: 'rgba(100, 116, 139, 0.15)', color: '#64748b', border: 'rgba(100, 116, 139, 0.35)' };
+  }
+};
+
 const PRESET_COLORS = [
   '#3b82f6', // Azul
   '#10b981', // Verde
@@ -220,6 +236,7 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
   const [selectedTagId, setSelectedTagId] = useState<number | 'all' | 'none'>('all');
   const [selectedLoteId, setSelectedLoteId] = useState<number | 'all'>('all');
   const [selectedStatus, setSelectedStatus] = useState<number | 'all'>('all');
+  const [selectedWarmStatus, setSelectedWarmStatus] = useState<number | 'all'>('all');
   const [locations, setLocations] = useState<LocationItem[]>([]);
   const [selectedLocationId, setSelectedLocationId] = useState<number | 'all' | 'none'>('all');
 
@@ -480,6 +497,11 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
         if (Number(p.status) !== selectedStatus) return false;
       }
 
+      // Warm Status filter
+      if (selectedWarmStatus !== 'all') {
+        if (Number(p.warm_status ?? 0) !== selectedWarmStatus) return false;
+      }
+
       // Location filter
       if (selectedLocationId === 'none') {
         if (p.location_id) return false;
@@ -489,7 +511,7 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
 
       return true;
     }).sort((a, b) => b.id - a.id);
-  }, [profiles, search, selectedTagId, selectedLoteId, selectedStatus, selectedLocationId, tags, isObservation]);
+  }, [profiles, search, selectedTagId, selectedLoteId, selectedStatus, selectedWarmStatus, selectedLocationId, tags, isObservation]);
 
   // Tag counts calculation
   const tagCounts = useMemo(() => {
@@ -627,6 +649,23 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
             </div>
           )}
 
+          {/* Warm Status filter */}
+          <div style={{ minWidth: '165px' }}>
+            <select
+              className="input-field"
+              value={selectedWarmStatus}
+              onChange={(e) => setSelectedWarmStatus(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+              style={{ width: '100%' }}
+            >
+              <option value="all">🔥 Todos Warm Status</option>
+              <option value={0}>Inactive</option>
+              <option value={2}>Prepared for warmup</option>
+              <option value={3}>Warming</option>
+              <option value={4}>Running</option>
+              <option value={5}>Paused</option>
+            </select>
+          </div>
+
           {/* Location filter */}
           <div style={{ minWidth: '190px' }}>
             <select
@@ -648,18 +687,18 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
 
         {/* Tag Filter Pills Bar (Inline) */}
         <div style={{
-          marginTop: '1rem',
-          paddingTop: '0.85rem',
+          marginTop: '0.65rem',
+          paddingTop: '0.6rem',
           borderTop: '1px solid var(--border-color)',
           display: 'flex',
           alignItems: 'center',
-          gap: '0.5rem',
+          gap: '0.32rem',
           flexWrap: 'wrap',
         }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginRight: '0.25rem', whiteSpace: 'nowrap' }}>
-            <TagIcon size={14} style={{ color: 'var(--text-muted)' }} />
-            <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Filtrar por Etiqueta:
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', marginRight: '0.15rem', whiteSpace: 'nowrap' }}>
+            <TagIcon size={12} style={{ color: 'var(--text-muted)' }} />
+            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+              Etiquetas:
             </span>
           </div>
 
@@ -671,10 +710,10 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
               width: 'auto',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.35rem 0.75rem',
+              gap: '0.3rem',
+              padding: '0.18rem 0.52rem',
               borderRadius: '9999px',
-              fontSize: '0.8rem',
+              fontSize: '0.73rem',
               fontWeight: selectedTagId === 'all' ? 700 : 500,
               border: selectedTagId === 'all' ? '1px solid var(--primary)' : '1px solid var(--border-color)',
               background: selectedTagId === 'all' ? 'rgba(249, 115, 22, 0.15)' : 'var(--card-bg)',
@@ -684,7 +723,7 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
             }}
           >
             <span>Todas</span>
-            <span style={{ background: selectedTagId === 'all' ? 'var(--primary)' : 'rgba(0,0,0,0.08)', color: selectedTagId === 'all' ? '#fff' : 'var(--text-muted)', fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '9999px', fontWeight: 600 }}>
+            <span style={{ background: selectedTagId === 'all' ? 'var(--primary)' : 'rgba(0,0,0,0.08)', color: selectedTagId === 'all' ? '#fff' : 'var(--text-muted)', fontSize: '0.66rem', padding: '0.05rem 0.35rem', borderRadius: '9999px', fontWeight: 600 }}>
               {tagCounts.all || 0}
             </span>
           </button>
@@ -697,10 +736,10 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
               width: 'auto',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.35rem 0.75rem',
+              gap: '0.3rem',
+              padding: '0.18rem 0.52rem',
               borderRadius: '9999px',
-              fontSize: '0.8rem',
+              fontSize: '0.73rem',
               fontWeight: selectedTagId === 'none' ? 700 : 500,
               border: selectedTagId === 'none' ? '1px solid #64748b' : '1px solid var(--border-color)',
               background: selectedTagId === 'none' ? 'rgba(100, 116, 139, 0.15)' : 'var(--card-bg)',
@@ -710,7 +749,7 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
             }}
           >
             <span>Sin Etiqueta</span>
-            <span style={{ background: 'rgba(0,0,0,0.08)', color: 'var(--text-muted)', fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '9999px', fontWeight: 600 }}>
+            <span style={{ background: 'rgba(0,0,0,0.08)', color: 'var(--text-muted)', fontSize: '0.66rem', padding: '0.05rem 0.35rem', borderRadius: '9999px', fontWeight: 600 }}>
               {tagCounts.none || 0}
             </span>
           </button>
@@ -730,12 +769,12 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
                   width: 'auto',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '0.45rem',
-                  padding: '0.35rem 0.75rem',
+                  gap: '0.3rem',
+                  padding: '0.18rem 0.52rem',
                   borderRadius: '9999px',
-                  fontSize: '0.8rem',
+                  fontSize: '0.73rem',
                   fontWeight: isSelected ? 700 : 500,
-                  border: isSelected ? `2px solid ${tagColor}` : `1px solid var(--border-color)`,
+                  border: isSelected ? `1.5px solid ${tagColor}` : `1px solid var(--border-color)`,
                   background: isSelected ? `${tagColor}22` : 'var(--card-bg)',
                   color: isSelected ? tagColor : 'var(--text-main)',
                   cursor: 'pointer',
@@ -744,8 +783,8 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
               >
                 <span
                   style={{
-                    width: '8px',
-                    height: '8px',
+                    width: '7px',
+                    height: '7px',
                     borderRadius: '50%',
                     background: tagColor,
                   }}
@@ -755,8 +794,8 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
                   style={{
                     background: isSelected ? tagColor : 'rgba(0,0,0,0.08)',
                     color: isSelected ? '#ffffff' : 'var(--text-muted)',
-                    fontSize: '0.7rem',
-                    padding: '0.1rem 0.4rem',
+                    fontSize: '0.66rem',
+                    padding: '0.05rem 0.35rem',
                     borderRadius: '9999px',
                     fontWeight: 600,
                   }}
@@ -775,10 +814,10 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
               width: 'auto',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.35rem 0.75rem',
+              gap: '0.25rem',
+              padding: '0.18rem 0.52rem',
               borderRadius: '9999px',
-              fontSize: '0.8rem',
+              fontSize: '0.73rem',
               fontWeight: 600,
               border: '1px dashed var(--primary)',
               background: 'rgba(249, 115, 22, 0.08)',
@@ -788,7 +827,7 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
             }}
             title="Crear nueva etiqueta"
           >
-            <Plus size={14} />
+            <Plus size={12} />
             <span>Nueva Etiqueta</span>
           </button>
         </div>
@@ -961,6 +1000,26 @@ const ProfilesBoard: React.FC<ProfilesBoardProps> = ({ isObservation = false }) 
                         >
                           {statusBadge.label}
                         </span>
+                        {/* Warm Status badge */}
+                        {(() => {
+                          const wb = getWarmStatusBadge(p.warm_status);
+                          return (
+                            <span
+                              style={{
+                                fontSize: '0.66rem',
+                                fontWeight: 700,
+                                padding: '0.1rem 0.42rem',
+                                borderRadius: '9999px',
+                                background: wb.bg,
+                                color: wb.color,
+                                border: `1px solid ${wb.border}`,
+                              }}
+                              title="Warm Status"
+                            >
+                              {wb.label}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
 

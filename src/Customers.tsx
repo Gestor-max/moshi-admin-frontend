@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { api } from './api';
 import { Link } from 'react-router-dom';
-import { Users, Plus, Search, Trash2, Edit2, X, Save, Mail, FileText, ShoppingBag, Building2 } from 'lucide-react';
+import { Users, Plus, Search, Trash2, Edit2, X, Save, Mail, FileText, ShoppingBag, Building2, Eye, EyeOff, Key } from 'lucide-react';
 
 interface CustomerItem {
   id: number;
   name: string;
   email?: string | null;
+  username?: string | null;
+  password?: string | null;
   description?: string | null;
   created_at?: string;
   _count?: {
@@ -24,6 +26,10 @@ const Customers: React.FC = () => {
   const [editingCustomer, setEditingCustomer] = useState<CustomerItem | null>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showModalPassword, setShowModalPassword] = useState(false);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<number, boolean>>({});
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -52,6 +58,9 @@ const Customers: React.FC = () => {
     setEditingCustomer(null);
     setName('');
     setEmail('');
+    setUsername('');
+    setPassword('');
+    setShowModalPassword(false);
     setDescription('');
     setShowModal(true);
   };
@@ -60,6 +69,9 @@ const Customers: React.FC = () => {
     setEditingCustomer(customer);
     setName(customer.name || '');
     setEmail(customer.email || '');
+    setUsername(customer.username || '');
+    setPassword(customer.password || '');
+    setShowModalPassword(false);
     setDescription(customer.description || '');
     setShowModal(true);
   };
@@ -72,6 +84,8 @@ const Customers: React.FC = () => {
       const payload = {
         name: name.trim(),
         email: email.trim(),
+        username: username.trim(),
+        password,
         description: description.trim(),
       };
       if (editingCustomer) {
@@ -154,6 +168,28 @@ const Customers: React.FC = () => {
                   </p>
                 )}
 
+                {(customer.username || customer.password) && (
+                  <div style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.6rem', fontSize: '0.85rem', flexWrap: 'wrap', color: 'var(--text-muted)' }}>
+                    <Key size={13} color="var(--primary)" />
+                    {customer.username && (
+                      <span>Usuario: <strong>{customer.username}</strong></span>
+                    )}
+                    {customer.password && (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        Password: <strong>{visiblePasswords[customer.id] ? customer.password : '••••••••'}</strong>
+                        <button
+                          type="button"
+                          onClick={() => setVisiblePasswords((prev) => ({ ...prev, [customer.id]: !prev[customer.id] }))}
+                          title={visiblePasswords[customer.id] ? 'Ocultar password' : 'Ver password'}
+                          style={{ background: 'transparent', border: 'none', padding: '0.1rem', margin: 0, width: 'auto', cursor: 'pointer', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center' }}
+                        >
+                          {visiblePasswords[customer.id] ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                      </span>
+                    )}
+                  </div>
+                )}
+
                 {customer.description && (
                   <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'flex-start', gap: '0.4rem', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                     <FileText size={14} style={{ marginTop: '0.2rem', flexShrink: 0 }} />
@@ -210,6 +246,37 @@ const Customers: React.FC = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="cliente@ejemplo.com"
                 />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group">
+                  <label>Username (Dashboard)</label>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="Usuario de acceso..."
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Password (Dashboard)</label>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                    <input
+                      type={showModalPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Contraseña..."
+                      style={{ paddingRight: '2.25rem' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowModalPassword((v) => !v)}
+                      title={showModalPassword ? 'Ocultar password' : 'Ver password'}
+                      style={{ position: 'absolute', right: '0.5rem', background: 'transparent', border: 'none', padding: '0.2rem', margin: 0, width: 'auto', cursor: 'pointer', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      {showModalPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </div>
               </div>
               <div className="form-group">
                 <label>Descripción (Opcional)</label>

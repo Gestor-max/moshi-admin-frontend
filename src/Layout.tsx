@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { useLanguage } from './LanguageContext';
-import { Home, UserCheck, Server, User, LogOut, Bot, Globe, Users, Menu, X, Link as LinkIcon, PlayCircle, Languages, MapPin, Archive, Tag, Layers, Calendar, CalendarDays, Skull, LayoutGrid, Boxes, Star, Eye, ChevronDown, BookOpen, ShoppingBag, BarChart3 } from 'lucide-react';
+import { Home, UserCheck, Server, User, LogOut, Bot, Globe, Users, Menu, X, Link as LinkIcon, PlayCircle, Languages, MapPin, Archive, Tag, Layers, Calendar, CalendarDays, Skull, LayoutGrid, Boxes, Star, Eye, ChevronDown, BookOpen, ShoppingBag, BarChart3, TableProperties } from 'lucide-react';
 
 const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { logout, isAdmin } = useAuth();
@@ -106,6 +106,9 @@ const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           </NavLink>
           <NavLink to="/profiles/board" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
             <LayoutGrid size={18} /> {t('nav_profiles_board') || 'Tablero Perfiles'}
+          </NavLink>
+          <NavLink to="/profiles/panel" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
+            <TableProperties size={18} /> Panel de Perfiles
           </NavLink>
           <NavLink to="/profiles/observation" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`} onClick={closeSidebar}>
             <Eye size={18} style={{ color: '#f97316' }} /> {t('nav_observation_profiles') || 'Perfiles en Observación'}

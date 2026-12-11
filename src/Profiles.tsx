@@ -90,6 +90,7 @@ interface ProfileItem {
   tag_id?: number | null;
   lote_id?: number | null;
   status?: number;
+  warm_status?: number;
   is_zombie?: number;
   is_favorite?: boolean;
   empleo?: string;
@@ -166,6 +167,21 @@ const getStatusBadge = (status?: number) => {
   }
 };
 
+const getWarmStatusBadge = (warmStatus?: number) => {
+  switch (Number(warmStatus ?? 0)) {
+    case 2:
+      return { label: 'Prepared for warmup', bg: 'rgba(245, 158, 11, 0.15)', color: '#d97706', border: 'rgba(245, 158, 11, 0.35)' };
+    case 3:
+      return { label: 'Warming', bg: 'rgba(59, 130, 246, 0.15)', color: '#2563eb', border: 'rgba(59, 130, 246, 0.35)' };
+    case 4:
+      return { label: 'Running', bg: 'rgba(16, 185, 129, 0.15)', color: '#059669', border: 'rgba(16, 185, 129, 0.35)' };
+    case 5:
+      return { label: 'Paused', bg: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', border: 'rgba(239, 68, 68, 0.35)' };
+    default:
+      return { label: 'Inactive', bg: 'rgba(100, 116, 139, 0.15)', color: '#64748b', border: 'rgba(100, 116, 139, 0.35)' };
+  }
+};
+
 const Profiles: React.FC = () => {
   const { t } = useLanguage();
   const [profiles, setProfiles] = useState<ProfileItem[]>([]);
@@ -173,6 +189,7 @@ const Profiles: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [locations, setLocations] = useState<{ id: number; location: string; state: string }[]>([]);
   const [selectedLocationId, setSelectedLocationId] = useState<number | 'all' | 'none'>('all');
+  const [selectedWarmStatus, setSelectedWarmStatus] = useState<number | 'all'>('all');
 
   // Modal para Transferir a otro usuario
   interface TransferUserOption {
@@ -246,6 +263,9 @@ const Profiles: React.FC = () => {
     return profiles.filter((p) => {
       // Excluir perfiles en observación de la lista general
       if (Number(p.status) === 6) return false;
+      if (selectedWarmStatus !== 'all' && Number(p.warm_status ?? 0) !== selectedWarmStatus) {
+        return false;
+      }
       if (selectedLocationId === 'none') {
         return !p.location_id;
       }
@@ -254,7 +274,7 @@ const Profiles: React.FC = () => {
       }
       return true;
     });
-  }, [profiles, selectedLocationId]);
+  }, [profiles, selectedLocationId, selectedWarmStatus]);
 
   const handleDelete = async (id: number) => {
     if (!window.confirm('¿Estás seguro de eliminar este perfil?')) return;
@@ -354,6 +374,23 @@ const Profiles: React.FC = () => {
           </button>
         </form>
 
+        {/* Filtro por Warm Status */}
+        <div style={{ minWidth: '175px' }}>
+          <select
+            className="input-field"
+            value={selectedWarmStatus}
+            onChange={(e) => setSelectedWarmStatus(e.target.value === 'all' ? 'all' : Number(e.target.value))}
+            style={{ width: '100%' }}
+          >
+            <option value="all">🔥 Todos Warm Status</option>
+            <option value={0}>Inactive</option>
+            <option value={2}>Prepared for warmup</option>
+            <option value={3}>Warming</option>
+            <option value={4}>Running</option>
+            <option value={5}>Paused</option>
+          </select>
+        </div>
+
         {/* Filtro por Ubicación */}
         <div style={{ minWidth: '220px' }}>
           <select
@@ -407,6 +444,7 @@ const Profiles: React.FC = () => {
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>ID</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Nombre Completo</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Status</th>
+                <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Warm Status</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Etiqueta</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Gmail</th>
                 <th style={{ padding: '0.85rem 1rem', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Proxy</th>
@@ -463,6 +501,30 @@ const Profiles: React.FC = () => {
                             }}
                           >
                             {s.label}
+                          </span>
+                        );
+                      })()}
+                    </td>
+                    <td style={{ padding: '1rem' }}>
+                      {(() => {
+                        const w = getWarmStatusBadge(p.warm_status);
+                        return (
+                          <span
+                            className="badge"
+                            style={{
+                              background: w.bg,
+                              color: w.color,
+                              border: `1px solid ${w.border}`,
+                              fontWeight: 700,
+                              fontSize: '0.78rem',
+                              padding: '0.2rem 0.55rem',
+                              borderRadius: '9999px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {w.label}
                           </span>
                         );
                       })()}
