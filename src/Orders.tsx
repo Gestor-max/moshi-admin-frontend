@@ -35,6 +35,14 @@ interface OrderItemSummary {
     listings?: number;
     items: number;
   };
+  review_counts?: {
+    total: number;
+    pending: number;
+    assigned: number;
+    published: number;
+    cancelled: number;
+    hibernated: number;
+  };
 }
 
 const ORDER_STATUS_META: Record<number, { label: string; color: string; bg: string }> = {
@@ -229,6 +237,38 @@ const Orders: React.FC = () => {
         </button>
       </div>
 
+      {!loading && (() => {
+        const totals = orders.reduce(
+          (acc, o) => {
+            acc.totalReviews += o.review_counts?.total ?? o._count?.items ?? 0;
+            acc.publishedReviews += o.review_counts?.published ?? 0;
+            acc.pendingReviews += o.review_counts?.pending ?? 0;
+            return acc;
+          },
+          { totalReviews: 0, publishedReviews: 0, pendingReviews: 0 },
+        );
+        return (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
+            <div className="item-card" style={{ padding: '0.9rem 1.1rem', marginBottom: 0 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Órdenes Totales</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: '0.2rem' }}>{orders.length}</div>
+            </div>
+            <div className="item-card" style={{ padding: '0.9rem 1.1rem', marginBottom: 0 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Reviews Totales</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: '0.2rem', color: 'var(--primary)' }}>{totals.totalReviews}</div>
+            </div>
+            <div className="item-card" style={{ padding: '0.9rem 1.1rem', marginBottom: 0 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Reviews Publicadas</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: '0.2rem', color: '#10b981' }}>{totals.publishedReviews}</div>
+            </div>
+            <div className="item-card" style={{ padding: '0.9rem 1.1rem', marginBottom: 0 }}>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Reviews Pendientes</div>
+              <div style={{ fontSize: '1.45rem', fontWeight: 700, marginTop: '0.2rem', color: '#f59e0b' }}>{totals.pendingReviews}</div>
+            </div>
+          </div>
+        );
+      })()}
+
       <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1.5rem', flexWrap: 'wrap', alignItems: 'stretch' }}>
         <form onSubmit={handleSearch} style={{ display: 'flex', gap: '0.5rem', flex: '1 1 280px', alignItems: 'stretch' }}>
           <div className="search-bar" style={{ flex: 1, marginBottom: 0 }}>
@@ -316,9 +356,19 @@ const Orders: React.FC = () => {
                 <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
                   <Star size={14} color="#f59e0b" />
                   <span>
-                    Total reseñas: <strong>{order.total_reviews}</strong> ({order.customer?._count?.listings ?? order._count?.listings ?? 0} fichas · {order._count?.items ?? 0} reseñas)
+                    Total reseñas: <strong>{order.total_reviews}</strong> ({order.customer?._count?.listings ?? order._count?.listings ?? 0} fichas · {order.review_counts?.total ?? order._count?.items ?? 0} reseñas)
                   </span>
                 </p>
+                {order.review_counts && (
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', margin: '0.35rem 0', fontSize: '0.78rem' }}>
+                    <span className="badge" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', borderRadius: '999px', padding: '0.12rem 0.5rem' }}>
+                      Publicadas: <strong>{order.review_counts.published}</strong>
+                    </span>
+                    <span className="badge" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', borderRadius: '999px', padding: '0.12rem 0.5rem' }}>
+                      Pendientes: <strong>{order.review_counts.pending}</strong>
+                    </span>
+                  </div>
+                )}
 
                 {(order.no_order || order.no_invoice) && (
                   <p style={{ margin: '0.3rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>

@@ -327,8 +327,11 @@ const OrderDetail: React.FC = () => {
       ) : (
         <div className="list-container">
           {listings.map((listing) => {
-            const publishedCount = (listing.items || []).filter((i) => i.status === 2).length;
-            const totalItemsCount = listing._count?.items ?? (listing.items || []).length;
+            const itemsList = listing.items || [];
+            const pendingCount = itemsList.filter((i) => i.status === 0).length;
+            const publishedCount = itemsList.filter((i) => i.status === 2).length;
+            const hibernatedCount = itemsList.filter((i) => i.status === 4).length;
+            const totalItemsCount = itemsList.filter((i) => i.status !== 4).length;
             return (
               <div key={listing.id} className="item-card">
                 <div>
@@ -350,9 +353,24 @@ const OrderDetail: React.FC = () => {
                   <p style={{ margin: '0.35rem 0', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Star size={14} color="#f59e0b" />
                     <span>
-                      Reseñas: <strong>{publishedCount}</strong> publicadas / <strong>{totalItemsCount}</strong> cargadas (meta: <strong>{listing.total_reviews}</strong>)
+                      Meta: <strong>{listing.total_reviews}</strong>
                     </span>
                   </p>
+
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', margin: '0.45rem 0', fontSize: '0.8rem' }}>
+                    <span className="badge" style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', borderRadius: '999px', padding: '0.15rem 0.55rem' }}>
+                      Pendientes: <strong>{pendingCount}</strong>
+                    </span>
+                    <span className="badge" style={{ background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', borderRadius: '999px', padding: '0.15rem 0.55rem' }}>
+                      Publicadas: <strong>{publishedCount}</strong>
+                    </span>
+                    <span className="badge" style={{ background: 'rgba(99, 102, 241, 0.15)', color: 'var(--primary)', borderRadius: '999px', padding: '0.15rem 0.55rem' }}>
+                      Totales: <strong>{totalItemsCount}</strong>
+                    </span>
+                    <span className="badge" style={{ background: 'rgba(100, 116, 139, 0.15)', color: '#64748b', borderRadius: '999px', padding: '0.15rem 0.55rem' }}>
+                      Hibernadas: <strong>{hibernatedCount}</strong>
+                    </span>
+                  </div>
 
                   <p style={{ margin: '0.35rem 0', fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                     <Repeat size={14} color="var(--primary)" />

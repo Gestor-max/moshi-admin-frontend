@@ -3,7 +3,7 @@ import { api } from './api';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Plus, Edit2, Trash2, X, Save, MapPin,
-  ExternalLink, User, Star, Building2, Calendar, Repeat, Upload
+  ExternalLink, User, Star, Building2, Calendar, Repeat, Upload, Sparkles
 } from 'lucide-react';
 
 interface LocationItem {
@@ -24,8 +24,11 @@ interface ListingReviewItem {
   order_id: number;
   listing_id?: number | null;
   review: string;
+  review_status?: number;
   suggested_review?: string | null;
+  suggested_review_status?: number;
   client_review?: string | null;
+  client_review_status?: number;
   review_url?: string | null;
   image?: string | null;
   location_id?: number | null;
@@ -61,6 +64,7 @@ const REVIEW_STATUS_META: Record<number, { label: string; color: string; bg: str
   1: { label: 'Asignada', color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
   2: { label: 'Publicada', color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' },
   3: { label: 'Cancelada', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.15)' },
+  4: { label: 'Hibernado', color: '#64748b', bg: 'rgba(100, 116, 139, 0.15)' },
 };
 
 const REVIEW_SOURCE_META: Record<number, { label: string; color: string; bg: string }> = {
@@ -80,8 +84,11 @@ const OrderListingDetail: React.FC = () => {
   const [showItemModal, setShowItemModal] = useState(false);
   const [editingItem, setEditingItem] = useState<ListingReviewItem | null>(null);
   const [review, setReview] = useState('');
+  const [reviewStatus, setReviewStatus] = useState(1);
   const [suggestedReview, setSuggestedReview] = useState('');
+  const [suggestedReviewStatus, setSuggestedReviewStatus] = useState(0);
   const [clientReview, setClientReview] = useState('');
+  const [clientReviewStatus, setClientReviewStatus] = useState(0);
   const [reviewUrl, setReviewUrl] = useState('');
   const [imageData, setImageData] = useState('');
   const [previewImage, setPreviewImage] = useState<string | null>(null);
@@ -92,6 +99,7 @@ const OrderListingDetail: React.FC = () => {
   const [locationId, setLocationId] = useState('');
   const [notes, setNotes] = useState('');
   const [savingItem, setSavingItem] = useState(false);
+  const [rewritingId, setRewritingId] = useState<number | null>(null);
 
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -120,11 +128,26 @@ const OrderListingDetail: React.FC = () => {
     api.get('/profiles?archived=all&zombie=all').then((r) => setProfiles(r.data || [])).catch(console.error);
   }, [orderId, listingId]);
 
+  const handleSetAcceptance = (target: 'review' | 'suggested' | 'client', val: number) => {
+    if (val === 1) {
+      setReviewStatus(target === 'review' ? 1 : 0);
+      setSuggestedReviewStatus(target === 'suggested' ? 1 : 0);
+      setClientReviewStatus(target === 'client' ? 1 : 0);
+    } else {
+      if (target === 'review') setReviewStatus(0);
+      if (target === 'suggested') setSuggestedReviewStatus(0);
+      if (target === 'client') setClientReviewStatus(0);
+    }
+  };
+
   const openCreateModal = () => {
     setEditingItem(null);
     setReview('');
+    setReviewStatus(1);
     setSuggestedReview('');
+    setSuggestedReviewStatus(0);
     setClientReview('');
+    setClientReviewStatus(0);
     setReviewUrl('');
     setImageData('');
     setStatus('0');
@@ -139,8 +162,11 @@ const OrderListingDetail: React.FC = () => {
   const openEditModal = (item: ListingReviewItem) => {
     setEditingItem(item);
     setReview(item.review || '');
+    setReviewStatus(item.review_status ?? 1);
     setSuggestedReview(item.suggested_review || '');
+    setSuggestedReviewStatus(item.suggested_review_status ?? 0);
     setClientReview(item.client_review || '');
+    setClientReviewStatus(item.client_review_status ?? 0);
     setReviewUrl(item.review_url || '');
     setImageData(item.image || '');
     setStatus(String(item.status ?? 0));
@@ -177,8 +203,10 @@ const OrderListingDetail: React.FC = () => {
         if (ctx) {
           ctx.drawImage(img, 0, 0, width, height);
           setImageData(canvas.toDataURL('image/jpeg', 0.8));
+          setStatus('2');
         } else if (typeof reader.result === 'string') {
           setImageData(reader.result);
+          setStatus('2');
         }
       };
       if (typeof reader.result === 'string') {
@@ -195,8 +223,11 @@ const OrderListingDetail: React.FC = () => {
     try {
       const payload = {
         review: review.trim(),
+        review_status: reviewStatus,
         suggested_review: suggestedReview.trim(),
+        suggested_review_status: suggestedReviewStatus,
         client_review: clientReview.trim(),
+        client_review_status: clientReviewStatus,
         review_url: reviewUrl.trim(),
         image: imageData,
         status: parseInt(status || '0', 10),
@@ -219,6 +250,41 @@ const OrderListingDetail: React.FC = () => {
       alert('Error al guardar la reseña');
     } finally {
       setSavingItem(false);
+    }
+  };
+
+  const handleRewriteItem = async (item: ListingReviewItem) => {
+    if (!orderId || !listingId) return;
+    setRewritingId(item.id);
+    try {
+      await api.post(`/orders/${orderId}/listings/${listingId}/items/${item.id}/rewrite`);
+      fetchListing();
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.response?.data?.message || 'Error al reescribir la reseña con IA');
+    } finally {
+      setRewritingId(null);
+    }
+  };
+
+  const handleRewriteInModal = async () => {
+    if (!orderId || !listingId || !editingItem) return;
+    setRewritingId(editingItem.id);
+    try {
+      const res = await api.post(
+        `/orders/${orderId}/listings/${listingId}/items/${editingItem.id}/rewrite`,
+        { review },
+      );
+      if (res.data?.review) setReview(res.data.review);
+      if (res.data?.suggested_review !== undefined) {
+        setSuggestedReview(res.data.suggested_review || '');
+      }
+      fetchListing();
+    } catch (err: any) {
+      console.error(err);
+      alert(err?.response?.data?.message || 'Error al reescribir la reseña con IA');
+    } finally {
+      setRewritingId(null);
     }
   };
 
@@ -326,7 +392,11 @@ const OrderListingDetail: React.FC = () => {
 
             <p style={{ margin: '0.35rem 0', display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
               <Star size={15} color="#f59e0b" />
-              <span><strong>Meta:</strong> {listing.total_reviews} | <strong>Cargadas:</strong> {listing.items.length}</span>
+              <span>
+                <strong>Meta:</strong> {listing.total_reviews} |{' '}
+                <strong>Cargadas:</strong> {listing.items.filter((i) => i.status !== 4).length} |{' '}
+                <strong>Hibernadas:</strong> {listing.items.filter((i) => i.status === 4).length}
+              </span>
               <span>·</span>
               <Repeat size={15} color="var(--primary)" />
               <span><strong>{listing.frequency} semanal</strong></span>
@@ -425,18 +495,56 @@ const OrderListingDetail: React.FC = () => {
                     </div>
                   </div>
 
-                  <p style={{ margin: '0.4rem 0', fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}>
-                    {item.review}
-                  </p>
+                  <div style={{ margin: '0.4rem 0' }}>
+                    <span
+                      className="badge"
+                      style={{
+                        background: (item.review_status ?? 1) === 1 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.15)',
+                        color: (item.review_status ?? 1) === 1 ? '#10b981' : '#64748b',
+                        borderRadius: '9999px',
+                        fontSize: '0.72rem',
+                        marginRight: '0.4rem',
+                      }}
+                    >
+                      {(item.review_status ?? 1) === 1 ? 'Aceptado' : 'No aceptado'}
+                    </span>
+                    <span style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap' }}>
+                      {item.review}
+                    </span>
+                  </div>
 
                   {item.suggested_review && (
                     <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
+                      <span
+                        className="badge"
+                        style={{
+                          background: item.suggested_review_status === 1 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.15)',
+                          color: item.suggested_review_status === 1 ? '#10b981' : '#64748b',
+                          borderRadius: '9999px',
+                          fontSize: '0.7rem',
+                          marginRight: '0.4rem',
+                        }}
+                      >
+                        {item.suggested_review_status === 1 ? 'Aceptado' : 'No aceptado'}
+                      </span>
                       <strong>Suggested Review:</strong> {item.suggested_review}
                     </p>
                   )}
 
                   {item.client_review && (
                     <p style={{ margin: '0.35rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'pre-wrap' }}>
+                      <span
+                        className="badge"
+                        style={{
+                          background: item.client_review_status === 1 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(100, 116, 139, 0.15)',
+                          color: item.client_review_status === 1 ? '#10b981' : '#64748b',
+                          borderRadius: '9999px',
+                          fontSize: '0.7rem',
+                          marginRight: '0.4rem',
+                        }}
+                      >
+                        {item.client_review_status === 1 ? 'Aceptado' : 'No aceptado'}
+                      </span>
                       <strong>Client Review:</strong> {item.client_review}
                     </p>
                   )}
@@ -497,6 +605,15 @@ const OrderListingDetail: React.FC = () => {
                 </div>
 
                 <div className="card-actions">
+                  <button
+                    type="button"
+                    className="edit-btn"
+                    onClick={() => handleRewriteItem(item)}
+                    disabled={rewritingId === item.id || !item.review?.trim()}
+                    title="Reescribir reseña con DeepSeek y guardar original en Suggested Review"
+                  >
+                    <Sparkles size={16} /> {rewritingId === item.id ? 'Reescribiendo...' : 'Reescribir'}
+                  </button>
                   <button className="edit-btn" onClick={() => openEditModal(item)}>
                     <Edit2 size={16} /> Editar
                   </button>
@@ -519,7 +636,30 @@ const OrderListingDetail: React.FC = () => {
             </div>
             <form onSubmit={handleSaveItem}>
               <div className="form-group">
-                <label>Texto de la Reseña *</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <label style={{ marginBottom: 0 }}>Texto de la Reseña *</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <select
+                      value={reviewStatus}
+                      onChange={(e) => handleSetAcceptance('review', Number(e.target.value))}
+                      style={{ width: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
+                    >
+                      <option value={1}>Aceptado</option>
+                      <option value={0}>No aceptado</option>
+                    </select>
+                    {editingItem && (
+                      <button
+                        type="button"
+                        className="edit-btn"
+                        onClick={handleRewriteInModal}
+                        disabled={rewritingId === editingItem.id || !review.trim()}
+                        style={{ width: 'auto', margin: 0, padding: '0.3rem 0.65rem', fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+                      >
+                        <Sparkles size={14} /> {rewritingId === editingItem.id ? 'Reescribiendo...' : 'Reescribir con IA'}
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <textarea
                   value={review}
                   onChange={(e) => setReview(e.target.value)}
@@ -529,7 +669,17 @@ const OrderListingDetail: React.FC = () => {
                 />
               </div>
               <div className="form-group">
-                <label>Suggested Review (Optional)</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem' }}>
+                  <label style={{ marginBottom: 0 }}>Suggested Review (Optional)</label>
+                  <select
+                    value={suggestedReviewStatus}
+                    onChange={(e) => handleSetAcceptance('suggested', Number(e.target.value))}
+                    style={{ width: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
+                  >
+                    <option value={1}>Aceptado</option>
+                    <option value={0}>No aceptado</option>
+                  </select>
+                </div>
                 <textarea
                   value={suggestedReview}
                   onChange={(e) => setSuggestedReview(e.target.value)}
@@ -538,7 +688,17 @@ const OrderListingDetail: React.FC = () => {
                 />
               </div>
               <div className="form-group">
-                <label>Client Review (Optional)</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', gap: '0.5rem' }}>
+                  <label style={{ marginBottom: 0 }}>Client Review (Optional)</label>
+                  <select
+                    value={clientReviewStatus}
+                    onChange={(e) => handleSetAcceptance('client', Number(e.target.value))}
+                    style={{ width: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.78rem' }}
+                  >
+                    <option value={1}>Aceptado</option>
+                    <option value={0}>No aceptado</option>
+                  </select>
+                </div>
                 <textarea
                   value={clientReview}
                   onChange={(e) => setClientReview(e.target.value)}
@@ -554,6 +714,7 @@ const OrderListingDetail: React.FC = () => {
                     <option value="1">1 - Asignada</option>
                     <option value="2">2 - Publicada</option>
                     <option value="3">3 - Cancelada</option>
+                    <option value="4">4 - Hibernado</option>
                   </select>
                 </div>
                 <div className="form-group">
@@ -597,7 +758,13 @@ const OrderListingDetail: React.FC = () => {
                 <input
                   type="url"
                   value={reviewUrl}
-                  onChange={(e) => setReviewUrl(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setReviewUrl(val);
+                    if (val.trim().length > 0) {
+                      setStatus('2');
+                    }
+                  }}
                   placeholder="https://maps.google.com/..."
                 />
               </div>
